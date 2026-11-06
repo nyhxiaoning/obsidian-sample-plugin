@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ClassificationTreeService } from '../../src/classification/classification-tree-service';
+import { ClassificationTreeService, shouldInvalidateClassificationTree } from '../../src/classification/classification-tree-service';
 
 void describe('ClassificationTreeService', () => {
 	void it('keeps three levels, sorts paths, and exposes only depth-three destinations', async () => {
@@ -150,5 +150,19 @@ void describe('ClassificationTreeService', () => {
 		assert.equal(scans, 2);
 		assert.equal(await service.getTree('kb'), fresh);
 		assert.equal(scans, 2);
+	});
+
+	void it('invalidates only folder structure and description-document changes in the first three levels', () => {
+		for (const path of ['kb/README.md', 'kb/体系', 'kb/体系/分类/目录', 'kb/体系/分类/目录/_索引.md']) {
+			assert.equal(shouldInvalidateClassificationTree(path, 'kb'), true, path);
+		}
+		for (const path of ['kb/体系/分类/目录/更深', 'kb/体系/分类/普通笔记.md', 'other/体系/分类/目录']) {
+			assert.equal(shouldInvalidateClassificationTree(path, 'kb'), false, path);
+		}
+	});
+
+	void it('supports the Vault root as a classification root', () => {
+		assert.equal(shouldInvalidateClassificationTree('体系/分类/目录/README.md', ''), true);
+		assert.equal(shouldInvalidateClassificationTree('体系/分类/目录/笔记.md', ''), false);
 	});
 });

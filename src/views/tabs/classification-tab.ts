@@ -80,7 +80,7 @@ export function canStartClassification(state: Pick<ClassificationTabState, 'prep
 
 export interface ClassificationFile {
 	path: string;
-	extension: string;
+	extension?: string;
 }
 
 export interface ClassificationApp {
@@ -110,7 +110,7 @@ export interface ClassificationTabContext {
 
 type SettingsApp = ClassificationApp & { setting: { open(): void; openTabById(id: string): void } };
 
-function isMarkdownFile(file: ClassificationFile | null): file is ClassificationFile {
+function isMarkdownFile(file: ClassificationFile | null): file is ClassificationFile & { extension: string } {
 	return typeof file?.extension === 'string' && file.extension.toLocaleLowerCase() === 'md';
 }
 

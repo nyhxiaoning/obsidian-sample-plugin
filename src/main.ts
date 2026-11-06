@@ -1,4 +1,4 @@
-import { Plugin, TFile } from 'obsidian';
+import { Plugin, TFile, TFolder } from 'obsidian';
 import { KnowledgeBaseSettingTab, type KnowledgeBaseSettings } from './settings';
 import { RuleStore } from './rules/rule-store';
 import { LocalCheckEngine } from './checks/local-check-engine';
@@ -11,11 +11,12 @@ import { DailyBackfillService } from './daily/daily-backfill-service';
 import { DailyPlannerService } from './daily/daily-planner-service';
 import { KnowledgeBaseView, VIEW_TYPE_KNOWLEDGE_BASE } from './views/knowledge-base-view';
 import { DailyTodoView, VIEW_TYPE_DAILY_TODO } from './views/daily-todo-view';
-import type { VaultMutationLike } from './types';
 import type { KnowledgeRules } from './rules/rule-schema';
 import { createDefaultKnowledgeRules } from './rules/default-rules';
 import { zhCN } from './i18n/zh-CN';
 import { normalizeSettings, type AiProviderKind } from './settings-model';
+import { ClassificationTreeService } from './classification/classification-tree-service';
+import { createObsidianVaultAdapter } from './changes/obsidian-vault-adapter';
 
 export const KNOWLEDGE_BASE_VIEW_TYPE = VIEW_TYPE_KNOWLEDGE_BASE;
 
@@ -117,7 +118,7 @@ export default class KnowledgeBasePlugin extends Plugin {
 			rules: fallbackRules(),
 			ruleGuidance: 'Follow the active knowledge-base rules.',
 		});
-		const mutationVault: VaultMutationLike = {
+		const mutationVault = createObsidianVaultAdapter({
 			read: readPath,
 			exists: async (path) => this.app.vault.getAbstractFileByPath(path) !== null,
 			modify: async (path, data) => {
@@ -125,12 +126,33 @@ export default class KnowledgeBasePlugin extends Plugin {
 				if (!(file instanceof TFile)) throw new Error(zhCN.common.fileNotFound(path));
 				await this.app.vault.modify(file, data);
 			},
-			rename: async (path, newPath) => {
+			renameWithLinkUpdate: async (path, newPath) => {
 				const file = this.app.vault.getAbstractFileByPath(path);
 				if (!(file instanceof TFile)) throw new Error(zhCN.common.fileNotFound(path));
-				await this.app.vault.rename(file, newPath);
+				await this.app.fileManager.renameFile(file, newPath);
 			},
-		};
+		});
+		const classificationTreeService = new ClassificationTreeService({
+			listFolderPaths: async (rootPath) => {
+				const root = rootPath ? this.app.vault.getAbstractFileByPath(rootPath) : this.app.vault.getRoot();
+				if (!(root instanceof TFolder)) throw new Error(zhCN.classification.rootMissing(rootPath));
+				const paths: string[] = [];
+				const visit = (folder: TFolder, depth: number): void => {
+					if (depth > 3) return;
+					for (const child of folder.children) {
+						if (!(child instanceof TFolder)) continue;
+						paths.push(child.path);
+						visit(child, depth + 1);
+					}
+				};
+				visit(root, 1);
+				return paths;
+			},
+			readOptional: async (path) => {
+				const file = this.app.vault.getAbstractFileByPath(path);
+				return file instanceof TFile ? this.app.vault.cachedRead(file) : null;
+			},
+		});
 
 		return {
 			plugin: this,
@@ -140,6 +162,7 @@ export default class KnowledgeBasePlugin extends Plugin {
 			indexRunner,
 			aiClient,
 			dailyService,
+			classificationTreeService,
 		};
 	}
 

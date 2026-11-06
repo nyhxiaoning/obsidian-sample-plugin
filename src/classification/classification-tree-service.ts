@@ -17,6 +17,24 @@ function normalizeVaultPath(path: string): string {
 	return normalized;
 }
 
+/** Returns whether a Vault event can change the visible tree or its descriptions. */
+export function shouldInvalidateClassificationTree(path: string, rootPath: string): boolean {
+	const normalizedPath = safeVaultPath(path);
+	const normalizedRoot = rootPath === '' ? '' : safeVaultPath(rootPath);
+	if (normalizedPath === null || normalizedRoot === null) return false;
+	const relative = normalizedRoot.length === 0
+		? normalizedPath
+		: normalizedPath.startsWith(`${normalizedRoot}/`)
+			? normalizedPath.slice(normalizedRoot.length + 1)
+			: '';
+	if (!relative) return false;
+	const segments = relative.split('/');
+	const name = segments.at(-1)?.toLocaleLowerCase();
+	if (name === 'readme.md' || name === '_索引.md') return segments.length - 1 <= 3;
+	if (name?.endsWith('.md')) return false;
+	return segments.length <= 3;
+}
+
 function relativeSegments(path: string, rootPath: string): string[] | null {
 	const normalized = safeVaultPath(path);
 	if (normalized === null) return null;
