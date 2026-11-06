@@ -3,6 +3,9 @@ import { buildDailyPlanPrompt } from './daily-plan-prompt';
 import { parseDailyPlanResponse } from './daily-plan-response';
 import { AiClientError, type AiRequest, type DailyPlanRequest } from './openai-compatible-client';
 import { parseAiSuggestions, type AiSuggestion } from './response-parser';
+import { buildClassificationPrompt } from '../classification/classification-prompt';
+import { parseClassificationRecommendation } from '../classification/classification-response';
+import type { ClassificationRecommendation, ClassificationRequest } from '../classification/types';
 
 export interface CliProviderAdapter {
 	readonly versionArgs: string[];
@@ -10,6 +13,8 @@ export interface CliProviderAdapter {
 	requestArgs(test: boolean, prompt?: string): string[];
 	buildPrompt(request: AiRequest, test?: boolean): string;
 	parseOutput(stdout: string, stderr: string, request: AiRequest): AiSuggestion[];
+	buildClassificationPrompt(request: ClassificationRequest): string;
+	parseClassificationOutput(stdout: string, stderr: string, request: ClassificationRequest): ClassificationRecommendation;
 	buildDailyPlanPrompt(request: DailyPlanRequest): string;
 	parseDailyPlanOutput(stdout: string, stderr: string): string;
 	parseVersion(stdout: string, stderr: string): string;
@@ -105,6 +110,20 @@ function extractDailyPlan(stdout: string, stderr: string): string {
 	throw invalidResponse();
 }
 
+function extractClassification(stdout: string, stderr: string, request: ClassificationRequest): ClassificationRecommendation {
+	const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+	const values = [jsonValue(stdout), ...lines.map(jsonValue).filter((value) => value !== undefined)];
+	const candidates = [...values.flatMap(candidateStrings), stdout, stderr];
+	for (const candidate of candidates.reverse()) {
+		try {
+			return parseClassificationRecommendation(candidate, request);
+		} catch {
+			// Continue searching for the final assistant message.
+		}
+	}
+	throw invalidResponse();
+}
+
 function parseVersion(stdout: string, stderr: string): string {
 	const firstLine = `${stdout}\n${stderr}`.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
 	if (!firstLine) throw new AiClientError('invalid_response', 'AI CLI did not return a version');
@@ -125,6 +144,11 @@ function createAdapter(versionArgs: string[], promptTransport: 'stdin' | 'argv',
 			return `${prompt.system}\n\n${prompt.user}`;
 		})(),
 		parseOutput: (stdout, stderr, request) => extractSuggestions(stdout, stderr, request.rules.scope.root),
+		buildClassificationPrompt: (request) => {
+			const prompt = buildClassificationPrompt(request);
+			return `${prompt.system}\n\n${prompt.user}`;
+		},
+		parseClassificationOutput: extractClassification,
 		buildDailyPlanPrompt: (request) => {
 			const prompt = buildDailyPlanPrompt(request);
 			return `${prompt.system}\n\n${prompt.user}`;

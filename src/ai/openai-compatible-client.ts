@@ -3,6 +3,9 @@ import { buildAiPrompt } from './prompt-builder';
 import { buildDailyPlanPrompt } from './daily-plan-prompt';
 import { parseDailyPlanResponse } from './daily-plan-response';
 import { parseAiSuggestions, type AiSuggestion } from './response-parser';
+import { buildClassificationPrompt } from '../classification/classification-prompt';
+import { parseClassificationRecommendation } from '../classification/classification-response';
+import type { ClassificationRecommendation, ClassificationRequest } from '../classification/types';
 
 export interface AiRequest {
 	task: 'classify' | 'summarize' | 'suggestRelations' | 'suggestChanges' | 'dailyBackfill' | 'weeklyReview';
@@ -19,6 +22,7 @@ export interface DailyPlanRequest {
 
 export interface AiClient {
 	analyze(request: AiRequest, signal?: AbortSignal): Promise<AiSuggestion[]>;
+	classify(request: ClassificationRequest, signal?: AbortSignal): Promise<ClassificationRecommendation>;
 	generateDailyPlan(request: DailyPlanRequest, signal?: AbortSignal): Promise<string>;
 }
 
@@ -84,6 +88,11 @@ export class OpenAICompatibleClient implements AiClient {
 	async analyze(request: AiRequest, signal?: AbortSignal): Promise<AiSuggestion[]> {
 		const prompt = buildAiPrompt(request);
 		return this.requestCompletion(prompt, signal, (content) => parseAiSuggestions(content, { root: request.rules.scope.root }));
+	}
+
+	async classify(request: ClassificationRequest, signal?: AbortSignal): Promise<ClassificationRecommendation> {
+		const prompt = buildClassificationPrompt(request);
+		return this.requestCompletion(prompt, signal, (content) => parseClassificationRecommendation(content, request));
 	}
 
 	async generateDailyPlan(request: DailyPlanRequest, signal?: AbortSignal): Promise<string> {

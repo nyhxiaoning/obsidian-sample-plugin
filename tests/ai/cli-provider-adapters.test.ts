@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createCliProviderAdapters } from '../../src/ai/cli-provider-adapters';
 import type { AiRequest } from '../../src/ai/openai-compatible-client';
+import type { ClassificationRequest } from '../../src/classification/types';
 
 const root = '000ai知识库价值写作体系';
 const request: AiRequest = {
@@ -12,6 +13,13 @@ const request: AiRequest = {
 };
 
 const suggestion = JSON.stringify([{ kind: 'summary', title: '摘要', detail: '内容已整理。' }]);
+const classificationRequest: ClassificationRequest = {
+	file: { path: `${root}/Inbox/完成.md`, content: '# 完成' },
+	candidates: [{ path: `${root}/02-个人第二大脑/02-资产/技术知识`, name: '技术知识', description: '已验证的技术知识。' }],
+	taxonomyRevision: 'tree-v1',
+	ruleGuidance: '# 分类指南',
+	activeRules: request.rules,
+};
 
 void describe('CLI provider adapters', () => {
 	void it('defines safe non-interactive arguments and fixed test prompts', () => {
@@ -42,6 +50,14 @@ void describe('CLI provider adapters', () => {
 	void it('parses direct JSON assistant content for every provider', () => {
 		for (const adapter of Object.values(createCliProviderAdapters())) {
 			assert.equal(adapter.parseOutput(JSON.stringify({ result: suggestion }), '', request)[0]?.kind, 'summary');
+		}
+	});
+
+	void it('builds and parses constrained classification prompts for every provider', () => {
+		const response = JSON.stringify({ destinationPath: classificationRequest.candidates[0]?.path, rationale: '匹配。' });
+		for (const adapter of Object.values(createCliProviderAdapters())) {
+			assert.match(adapter.buildClassificationPrompt(classificationRequest), /技术知识/);
+			assert.equal(adapter.parseClassificationOutput(JSON.stringify({ response }), '', classificationRequest).destinationPath, classificationRequest.candidates[0]?.path);
 		}
 	});
 

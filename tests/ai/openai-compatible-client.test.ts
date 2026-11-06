@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { AiClientError, OpenAICompatibleClient } from '../../src/ai/openai-compatible-client';
 import type { AiRequest, DailyPlanRequest } from '../../src/ai/openai-compatible-client';
+import type { ClassificationRequest } from '../../src/classification/types';
 import type { KnowledgeRules } from '../../src/rules/rule-schema';
 
 const rules = {
@@ -24,6 +25,14 @@ const dailyPlanRequest: DailyPlanRequest = {
 	extraConstraints: '不要安排超过六小时。',
 };
 
+const classificationRequest: ClassificationRequest = {
+	file: { path: 'Inbox/完成.md', content: '# 完成\n已验证的技术结论。' },
+	candidates: [{ path: '000ai知识库价值写作体系/02-个人第二大脑/02-资产/技术知识', name: '技术知识', description: '已验证的技术知识。' }],
+	taxonomyRevision: 'tree-v1',
+	ruleGuidance: '# 分类指南',
+	activeRules: rules,
+};
+
 void describe('OpenAICompatibleClient', () => {
 	void it('posts a chat completion request and parses its content', async () => {
 		let received: { url: string; authorization: string | null; body: string } | undefined;
@@ -43,6 +52,23 @@ void describe('OpenAICompatibleClient', () => {
 		assert.equal(received?.url, 'https://example.test/v1/chat/completions');
 		assert.equal(received?.authorization, 'Bearer secret');
 		assert.match(received?.body ?? '', /test-model/);
+	});
+
+	void it('classifies through the same chat completion transport', async () => {
+		let body = '';
+		const client = new OpenAICompatibleClient({
+			baseUrl: 'https://example.test/v1', model: 'test-model', apiKey: 'secret', timeoutMs: 1000,
+			fetchImpl: async (_input, init) => {
+				body = typeof init?.body === 'string' ? init.body : '';
+				return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ destinationPath: classificationRequest.candidates[0]?.path, rationale: '已验证技术结论。' }) } }] }), { status: 200 });
+			},
+		});
+
+		const result = await client.classify(classificationRequest);
+
+		assert.equal(result.destinationPath, classificationRequest.candidates[0]?.path);
+		assert.equal(result.taxonomyRevision, 'tree-v1');
+		assert.match(body, /技术知识/);
 	});
 
 	void it('maps HTTP failures without exposing response details or the key', async () => {

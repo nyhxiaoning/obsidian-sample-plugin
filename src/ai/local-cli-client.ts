@@ -2,6 +2,7 @@ import { buildTestRequest, type CliProviderAdapter } from './cli-provider-adapte
 import { LocalCliRunner, LocalCliRunnerError, type LocalCliRunOptions, type LocalCliRunResult } from './local-cli-runner';
 import { AiClientError, type AiClient, type AiRequest, type DailyPlanRequest } from './openai-compatible-client';
 import type { AiSuggestion } from './response-parser';
+import type { ClassificationRecommendation, ClassificationRequest } from '../classification/types';
 
 export interface LocalCliRunnerLike {
 	run(options: LocalCliRunOptions): Promise<LocalCliRunResult>;
@@ -114,6 +115,17 @@ export class LocalCliAiClient implements AiClient {
 		}
 	}
 
+	async classify(request: ClassificationRequest, signal?: AbortSignal): Promise<ClassificationRecommendation> {
+		const prompt = this.options.adapter.buildClassificationPrompt(request);
+		try {
+			const result = await this.runPrompt(false, prompt, signal);
+			assertSuccessful(result, '分析');
+			return this.parseClassification(result, request);
+		} catch (error) {
+			throw mapRunnerError(error, '分析');
+		}
+	}
+
 	async generateDailyPlan(request: DailyPlanRequest, signal?: AbortSignal): Promise<string> {
 		const prompt = this.options.adapter.buildDailyPlanPrompt(request);
 		try {
@@ -148,6 +160,15 @@ export class LocalCliAiClient implements AiClient {
 		} catch (error) {
 			if (error instanceof AiClientError && error.code === 'invalid_response') throw error;
 			throw safeError('invalid_response', 'AI CLI returned an invalid assistant response');
+		}
+	}
+
+	private parseClassification(result: LocalCliRunResult, request: ClassificationRequest): ClassificationRecommendation {
+		try {
+			return this.options.adapter.parseClassificationOutput(result.stdout, result.stderr, request);
+		} catch (error) {
+			if (error instanceof AiClientError && error.code === 'invalid_response') throw error;
+			throw safeError('invalid_response', 'AI CLI returned an invalid classification response');
 		}
 	}
 }

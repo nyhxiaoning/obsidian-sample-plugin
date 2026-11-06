@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createCliProviderAdapters } from '../../src/ai/cli-provider-adapters';
 import { AiClientError, type AiRequest } from '../../src/ai/openai-compatible-client';
+import type { ClassificationRequest } from '../../src/classification/types';
 import { LocalCliAiClient } from '../../src/ai/local-cli-client';
 import type { LocalCliRunOptions, LocalCliRunResult } from '../../src/ai/local-cli-runner';
 
@@ -11,6 +12,14 @@ const request: AiRequest = {
 	rules: { schemaVersion: 1, scope: { root, include: ['**/*.md'], exclude: [] }, frontmatter: { enabled: false, required: [], allowedStatus: [] }, checks: { fileName: true, directory: true, source: true, duplicateTopic: true, relatedLinks: true }, actions: { patchFrontmatter: 'confirm', applyTemplate: 'confirm', moveFile: 'confirm', regenerateIndex: 'allowed', deleteFile: 'denied' }, ai: { tasks: ['summarize'], manualOnly: true }, dailyBackfill: { enabled: false, dailyReview: 'manual', weeklyReview: 'manual' } },
 	ruleGuidance: 'Keep the response concise.',
 	files: [{ path: `${root}/note.md`, content: '# Note' }],
+};
+
+const classificationRequest: ClassificationRequest = {
+	file: { path: `${root}/Inbox/完成.md`, content: '# 完成' },
+	candidates: [{ path: `${root}/02-个人第二大脑/02-资产/技术知识`, name: '技术知识', description: '已验证的技术知识。' }],
+	taxonomyRevision: 'tree-v1',
+	ruleGuidance: '# 分类指南',
+	activeRules: request.rules,
 };
 
 function createRunner(handler: (options: LocalCliRunOptions) => LocalCliRunResult | Error | Promise<LocalCliRunResult | Error>) {
@@ -63,6 +72,17 @@ void describe('LocalCliAiClient', () => {
 		assert.equal(suggestions[0]?.title, '摘要');
 		assert.equal(context.calls[0]?.args[0], '--prompt');
 		assert.match(context.calls[0]?.args.join(' ') ?? '', /note\.md/);
+	});
+
+	void it('uses the formal prompt and parses a classification recommendation', async () => {
+		const context = createRunner(() => ({ stdout: JSON.stringify({ response: JSON.stringify({ destinationPath: classificationRequest.candidates[0]?.path, rationale: '匹配技术知识。' }) }), stderr: '', exitCode: 0, signal: null }));
+		const client = new LocalCliAiClient({ adapter: createCliProviderAdapters().gemini, executable: 'gemini', cwd: '/vault', runner: context.runner });
+
+		const recommendation = await client.classify(classificationRequest);
+
+		assert.equal(recommendation.destinationPath, classificationRequest.candidates[0]?.path);
+		assert.equal(recommendation.taxonomyRevision, 'tree-v1');
+		assert.match(context.calls[0]?.args.join(' ') ?? '', /技术知识/);
 	});
 
 	void it('maps runner failures, nonzero exits, and invalid output to safe AiClientErrors', async () => {
