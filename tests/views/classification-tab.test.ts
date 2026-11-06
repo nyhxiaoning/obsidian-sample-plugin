@@ -8,6 +8,15 @@ void describe('classification tab state', () => {
 		assert.equal(canAnalyzeClassification(state), false);
 		state.preparedFile = { path: 'Inbox/完成.md', content: '# 完成' };
 		assert.equal(canAnalyzeClassification(state), false);
+		state.preparedSnapshot = {
+			tree: {
+				rootPath: 'kb',
+				rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null },
+				revision: 'r1', nodes: [], destinations: [],
+			},
+			activeRules: null,
+		};
+		assert.equal(canAnalyzeClassification(state), false);
 		state.uploadConfirmed = true;
 		assert.equal(canAnalyzeClassification(state), true);
 	});
