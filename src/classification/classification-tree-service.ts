@@ -60,9 +60,7 @@ async function buildClassificationTree(vault: ClassificationVault, rootPath: str
 	for (const listedPath of listedPaths) {
 		const segments = relativeSegments(listedPath, rootPath);
 		if (!segments || segments.length === 0 || segments.length > 3) continue;
-		for (let depth = 1; depth <= segments.length; depth += 1) {
-			paths.add(joinPath(rootPath, segments.slice(0, depth)));
-		}
+		paths.add(joinPath(rootPath, segments));
 	}
 
 	const descriptions = new Map<string, FolderDescription>();
