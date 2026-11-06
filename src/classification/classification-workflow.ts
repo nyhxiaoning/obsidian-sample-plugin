@@ -1,5 +1,6 @@
 import type { ChangePlan } from '../changes/change-plan';
 import { assertVaultPath } from '../changes/diff-preview';
+import type { KnowledgeRules } from '../rules/rule-schema';
 import type { ClassificationRecommendation, ClassificationTree } from './types';
 
 function baseName(path: string): string {
@@ -26,7 +27,11 @@ export function filterClassificationFiles(paths: readonly string[], query: strin
 		.sort((left, right) => left.localeCompare(right, 'zh-CN', { numeric: true }));
 }
 
-export function buildClassificationUploadPreview(file: { path: string; content: string }, tree: ClassificationTree): string {
+export function buildClassificationUploadPreview(
+	file: { path: string; content: string },
+	tree: ClassificationTree,
+	activeRules: KnowledgeRules | null,
+): string {
 	const destinations = tree.destinations.map((destination) => ({
 		path: destination.path,
 		name: destination.name,
@@ -35,8 +40,15 @@ export function buildClassificationUploadPreview(file: { path: string; content: 
 	return JSON.stringify({
 		selectedFile: file,
 		classificationGuidance: tree.rootDescription.markdown,
+		activeRules,
 		candidateDestinations: destinations,
 	}, null, 2);
+}
+
+function isInsideClassificationRoot(path: string, rootPath: string): boolean {
+	if (!rootPath) return true;
+	const safeRootPath = assertVaultPath(rootPath);
+	return path === safeRootPath || path.startsWith(`${safeRootPath}/`);
 }
 
 export function isRecommendationCurrent(recommendation: ClassificationRecommendation, tree: ClassificationTree): boolean {
@@ -54,6 +66,9 @@ export function createClassificationMovePlan(
 	}
 	const safeSourcePath = assertVaultPath(sourcePath);
 	const destinationPath = assertVaultPath(recommendation.destinationPath);
+	if (!isInsideClassificationRoot(destinationPath, tree.rootPath)) {
+		throw new Error('Classification destination is outside the classification root.');
+	}
 	const sourceFolder = safeSourcePath.slice(0, Math.max(0, safeSourcePath.lastIndexOf('/')));
 	if (sourceFolder === destinationPath) return null;
 	const target = assertVaultPath(`${destinationPath}/${baseName(safeSourcePath)}`);
