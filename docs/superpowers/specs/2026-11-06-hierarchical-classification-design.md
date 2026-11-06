@@ -43,7 +43,7 @@ The classification tab uses a breadcrumb-and-card drill-down layout:
 - The current level appears as cards containing the folder name and explanation summary.
 - Selecting a card advances one level.
 - Selecting a breadcrumb returns to that level.
-- A selected third-level folder shows its full explanation, Vault-relative path, and an action to reveal it in the file explorer.
+- The selected folder at any level shows its full explanation, Vault-relative path, and an action to reveal it in the file explorer; only a third-level folder can be an AI destination.
 - The file area defaults to the active Markdown file and provides a searchable picker for another Markdown file.
 - The AI result highlights and navigates to the recommended third-level card.
 
