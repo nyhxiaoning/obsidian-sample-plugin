@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
+import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
 
 void describe('classification tab state', () => {
 	void it('requires a prepared preview and explicit upload confirmation', () => {
@@ -50,5 +50,24 @@ void describe('classification tab state', () => {
 		release();
 		assert.equal(await completion, false);
 		assert.equal(state.recommendation, null);
+	});
+
+	void it('starts only one provider request while classification is pending', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
+		state.preparedSnapshot = {
+			tree: { rootPath: 'kb', rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null }, revision: 'r1', nodes: [], destinations: [] },
+			activeRules: null,
+		};
+		state.uploadConfirmed = true;
+		let providerCalls = 0;
+		const start = () => {
+			if (!canStartClassification(state)) return;
+			beginClassificationRequest(state);
+			providerCalls += 1;
+		};
+		start();
+		start();
+		assert.equal(providerCalls, 1);
 	});
 });
