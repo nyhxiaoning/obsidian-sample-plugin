@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { canAnalyzeClassification, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
+
+void describe('classification tab state', () => {
+	void it('requires a prepared preview and explicit upload confirmation', () => {
+		const state = createClassificationTabState('Inbox/完成.md');
+		assert.equal(canAnalyzeClassification(state), false);
+		state.preparedFile = { path: 'Inbox/完成.md', content: '# 完成' };
+		assert.equal(canAnalyzeClassification(state), false);
+		state.uploadConfirmed = true;
+		assert.equal(canAnalyzeClassification(state), true);
+	});
+
+	void it('resets recommendation and preview when the selected file changes', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		state.recommendation = { destinationPath: 'kb/体系/资产/技术', rationale: '匹配', taxonomyRevision: 'r1' };
+		state.movePreview = { plan: { kind: 'move', target: 'kb/体系/资产/技术/一.md', reason: '匹配', risk: 'medium', requiresConfirmation: true }, beforeHash: 'hash' };
+		selectClassificationPath(state, 'Inbox/二.md');
+		assert.equal(state.selectedFilePath, 'Inbox/二.md');
+		assert.equal(state.preparedFile, null);
+		assert.equal(state.uploadConfirmed, false);
+		assert.equal(state.recommendation, null);
+		assert.equal(state.movePreview, null);
+	});
+});
