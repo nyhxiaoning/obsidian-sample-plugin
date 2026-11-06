@@ -2,16 +2,25 @@
 
 Prompt Daily Todo is an Obsidian desktop plugin for maintaining a structured knowledge base and generating daily plans from a local Markdown workflow. It combines deterministic local checks and file operations with optional AI suggestions. All file changes require an explicit user confirmation.
 
-插件默认使用简体中文界面，包含概览、规则、AI 整理和每日知识回填四个功能页。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
+插件默认使用简体中文界面，包含分类导航、概览、规则、AI 整理和每日知识回填五个功能页。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
 
 ## Features
 
-The plugin opens a four-tab knowledge base panel:
+The plugin opens a five-tab knowledge base panel:
 
+- **分类导航** — the first tab is a three-level, breadcrumb-and-card browser below the configured knowledge-base root. Folder explanations come from `README.md`, then `_索引.md`, with a local fallback when neither exists. Select any folder to read its full explanation; only existing third-level folders are valid AI destinations.
 - **Overview** — check or regenerate the knowledge-base index and open the configured folder.
 - **Rules** — edit `知识库规则.md` through structured settings, explanatory content, and the complete Markdown source. Invalid structured rules can still be saved as Markdown, while the most recent valid configuration remains active.
 - **AI organize** — manually analyze the current document by default, or switch to the current folder, for classification, summaries, related links, and proposed changes.
 - **Daily backfill** — review the day's raw material at the end of the day and run a manual weekly review for associations, conflicts, omissions, stale knowledge, and skill candidates.
+
+### Hierarchical filing workflow
+
+In **分类导航**, the active Markdown note is selected by default. Use **选择其他文件** to search for a different note; folder explanation files (`README.md` and `_索引.md`) are excluded from this picker.
+
+To classify a note, first prepare and inspect the upload preview, then explicitly confirm the upload. The preview contains the selected note, the root classification guide, all valid third-level destinations, and the active rules snapshot—the same information that is sent to the configured AI provider. AI can recommend only one existing third-level folder. The plugin validates the returned path locally and highlights the recommended destination.
+
+AI never creates a folder, changes a file, or overwrites a target. A recommended move is shown as `source path → target path`; you must separately select **预览移动** and then **确认移动**. The plugin rejects stale source files, changed classification trees, root-escaping paths, and destination collisions.
 
 The daily planner uses the configured `AI-Daily-Planner` folder as its source workflow. It reads the planning rules, task pool, personal configuration, execution review, and Markdown template, then prepares a plan for review before saving it as `Daily/YYYY-MM-DD.md`. Existing daily files are never overwritten.
 
@@ -73,7 +82,7 @@ The deterministic rule engine handles checks and confirmed operations such as fr
 
 Configure the API base URL, model, and API key in **Settings → Community plugins → Prompt Daily Todo**. The API key is stored in the local plugin data store.
 
-AI analysis is manual. Opening, switching, or saving a note never sends content automatically. Before each request, the panel shows the selected files and content scope; the request is sent only after explicit upload confirmation.
+AI analysis is manual. Opening, switching, or saving a note never sends content automatically. Before each request, the panel shows the selected files and content scope; the request is sent only after explicit upload confirmation. For hierarchical filing, the preview also includes the classification guide, candidate folders, and active rule snapshot, so the reviewed content exactly matches the classification request.
 
 AI output is treated as suggestions, not authority. Proposed patches and moves are shown as diffs and are applied only after separate confirmation and local safety checks. If a file changes after analysis, the operation is rejected as stale. Operation history stores metadata such as timestamps, scope, rule version, status, and messages, but not Vault content or raw AI responses.
 
