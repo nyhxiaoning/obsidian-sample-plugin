@@ -110,10 +110,18 @@ function extractDailyPlan(stdout: string, stderr: string): string {
 	throw invalidResponse();
 }
 
+function classificationCandidateTexts(value: unknown): string[] {
+	if (typeof value === 'string') return [value];
+	if (Array.isArray(value)) return value.flatMap(classificationCandidateTexts);
+	if (typeof value !== 'object' || value === null) return [];
+	const record = value as Record<string, unknown>;
+	return [JSON.stringify(record), ...Object.values(record).flatMap(classificationCandidateTexts)];
+}
+
 function extractClassification(stdout: string, stderr: string, request: ClassificationRequest): ClassificationRecommendation {
 	const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 	const values = [jsonValue(stdout), ...lines.map(jsonValue).filter((value) => value !== undefined)];
-	const candidates = [...values.flatMap(candidateStrings), stdout, stderr];
+	const candidates = [...values.flatMap(classificationCandidateTexts), stdout, stderr];
 	for (const candidate of candidates.reverse()) {
 		try {
 			return parseClassificationRecommendation(candidate, request);

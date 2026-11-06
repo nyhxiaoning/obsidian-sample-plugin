@@ -61,6 +61,16 @@ void describe('CLI provider adapters', () => {
 		}
 	});
 
+	void it('parses object-shaped provider wrappers and rejects destinations outside the candidates', () => {
+		const adapter = createCliProviderAdapters().codex;
+		const valid = { destinationPath: classificationRequest.candidates[0]?.path, rationale: '匹配。' };
+		assert.equal(adapter.parseClassificationOutput(JSON.stringify({ response: valid }), '', classificationRequest).destinationPath, valid.destinationPath);
+		assert.throws(
+			() => adapter.parseClassificationOutput(JSON.stringify({ response: { destinationPath: `${root}/新目录`, rationale: '虚构。' } }), '', classificationRequest),
+			(error: unknown) => error instanceof Error && 'code' in error && error.code === 'invalid_response',
+		);
+	});
+
 	void it('parses JSONL final assistant messages', () => {
 		const output = [
 			JSON.stringify({ type: 'thread.started', id: 'thread-1' }),

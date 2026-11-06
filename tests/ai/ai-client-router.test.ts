@@ -44,6 +44,16 @@ void describe('AiClientRouter', () => {
 		const current = settings('codex');
 		const untested = new AiClientRouter({ getSettings: () => current });
 		await assert.rejects(untested.classify(classificationRequest), (error: unknown) => error instanceof AiClientError && error.code === 'configuration');
+
+		current.localCliProviders.codex.status = 'tested';
+		const tested = new AiClientRouter({
+			getSettings: () => current,
+			localClientFactory: () => ({ ...emptySuggestions, classify: async (received) => {
+				assert.equal(received, classificationRequest);
+				return recommendation;
+			} }),
+		});
+		assert.deepEqual(await tested.classify(classificationRequest), recommendation);
 	});
 
 	void it('refuses an untested CLI without starting a process', async () => {
