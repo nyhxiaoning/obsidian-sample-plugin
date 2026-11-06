@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canAnalyzeClassification, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
+import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
 
 void describe('classification tab state', () => {
 	void it('requires a prepared preview and explicit upload confirmation', () => {
@@ -31,5 +31,24 @@ void describe('classification tab state', () => {
 		assert.equal(state.uploadConfirmed, false);
 		assert.equal(state.recommendation, null);
 		assert.equal(state.movePreview, null);
+	});
+
+	void it('discards a deferred AI result after selecting another file', async () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
+		state.preparedSnapshot = {
+			tree: { rootPath: 'kb', rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null }, revision: 'r1', nodes: [], destinations: [] },
+			activeRules: null,
+		};
+		let release!: () => void;
+		const deferred = new Promise<void>((resolve) => { release = resolve; });
+		const requestId = beginClassificationRequest(state);
+		const snapshot = state.preparedSnapshot;
+		const oldPath = state.selectedFilePath!;
+		const completion = deferred.then(() => canApplyClassificationResponse(state, requestId, oldPath, snapshot));
+		selectClassificationPath(state, 'Inbox/二.md');
+		release();
+		assert.equal(await completion, false);
+		assert.equal(state.recommendation, null);
 	});
 });

@@ -18,6 +18,8 @@ export interface ClassificationTabState {
 	recommendation: ClassificationRecommendation | null;
 	recommendedPath: string | null;
 	movePreview: ChangePreview | null;
+	classificationRequestId: number;
+	pendingClassification: boolean;
 	status: string;
 }
 
@@ -31,6 +33,8 @@ export function createClassificationTabState(selectedFilePath: string | null = n
 		recommendation: null,
 		recommendedPath: null,
 		movePreview: null,
+		classificationRequestId: 0,
+		pendingClassification: false,
 		status: '',
 	};
 }
@@ -45,6 +49,25 @@ export function selectClassificationPath(state: ClassificationTabState, path: st
 	state.recommendedPath = null;
 	state.movePreview = null;
 	state.status = '';
+	state.classificationRequestId += 1;
+	state.pendingClassification = false;
+}
+
+export function beginClassificationRequest(state: ClassificationTabState): number {
+	state.classificationRequestId += 1;
+	state.pendingClassification = true;
+	return state.classificationRequestId;
+}
+
+export function canApplyClassificationResponse(
+	state: ClassificationTabState,
+	requestId: number,
+	filePath: string,
+	snapshot: ClassificationTabState['preparedSnapshot'],
+): boolean {
+	return state.classificationRequestId === requestId
+		&& state.selectedFilePath === filePath
+		&& state.preparedSnapshot === snapshot;
 }
 
 export function canAnalyzeClassification(state: Pick<ClassificationTabState, 'preparedFile' | 'preparedSnapshot' | 'uploadConfirmed'>): boolean {
@@ -251,10 +274,10 @@ export class ClassificationTabController {
 				selectClassificationPath(this.state, path);
 				void this.render(container, context);
 			});
-		});
+		}, this.state.pendingClassification);
 		const actions = panel.createDiv();
 		actions.className = 'classification-actions';
-		button(actions, zhCN.classification.preparePreview, () => void this.prepare(context, container), this.state.selectedFilePath === null);
+		button(actions, zhCN.classification.preparePreview, () => void this.prepare(context, container), this.state.selectedFilePath === null || this.state.pendingClassification);
 
 		if (this.state.preparedFile && this.state.preparedSnapshot) {
 			const previewTitle = panel.createEl('h4');
@@ -272,7 +295,7 @@ export class ClassificationTabController {
 			label.appendText(` ${zhCN.classification.uploadConfirmation}`);
 			const hint = panel.createEl('p');
 			hint.textContent = zhCN.classification.uploadConfirmationDesc;
-			button(actions, zhCN.classification.analyze, () => void this.analyze(context, container), !canAnalyzeClassification(this.state));
+			button(actions, zhCN.classification.analyze, () => void this.analyze(context, container), !canAnalyzeClassification(this.state) || this.state.pendingClassification);
 		}
 		if (this.state.recommendation) this.renderRecommendation(panel, tree, context, container);
 	}
@@ -285,6 +308,8 @@ export class ClassificationTabController {
 			if (!isMarkdownFile(file)) throw new Error(zhCN.classification.fileMissing(path));
 			const tree = await context.classificationTreeService.getTree(context.rootPath);
 			const activeRules = await context.ruleStore.loadEffectiveRules();
+			this.state.classificationRequestId += 1;
+			this.state.pendingClassification = false;
 			this.state.preparedFile = { path: file.path, content: await context.app.vault.cachedRead(file) };
 			this.state.preparedSnapshot = { tree, activeRules };
 			this.state.uploadConfirmed = false;
@@ -300,24 +325,31 @@ export class ClassificationTabController {
 	}
 
 	private async analyze(context: ClassificationTabContext, container: HTMLElement): Promise<void> {
+		let requestId: number | null = null;
+		let preparedFile: ClassificationTabState['preparedFile'] = null;
+		let preparedSnapshot: ClassificationTabState['preparedSnapshot'] = null;
 		try {
 			if (!canAnalyzeClassification(this.state) || !this.state.preparedFile || !this.state.preparedSnapshot) throw new Error(zhCN.classification.prepareFirst);
+			preparedFile = this.state.preparedFile;
+			preparedSnapshot = this.state.preparedSnapshot;
+			requestId = beginClassificationRequest(this.state);
 			const tree = await context.classificationTreeService.getTree(context.rootPath);
 			if (tree.destinations.length === 0) throw new Error(zhCN.classification.noDestinations);
 			const activeRules = await context.ruleStore.loadEffectiveRules();
-			if (tree.revision !== this.state.preparedSnapshot.tree.revision || JSON.stringify(activeRules) !== JSON.stringify(this.state.preparedSnapshot.activeRules)) {
+			if (tree.revision !== preparedSnapshot.tree.revision || JSON.stringify(activeRules) !== JSON.stringify(preparedSnapshot.activeRules)) {
 				this.clearPreparedSnapshot();
 				throw new Error(zhCN.classification.stale);
 			}
 			this.state.status = zhCN.classification.analyzing;
 			await this.render(container, context);
 			const recommendation = await context.aiClient.classify({
-				file: this.state.preparedFile,
-				candidates: this.state.preparedSnapshot.tree.destinations,
-				taxonomyRevision: this.state.preparedSnapshot.tree.revision,
-				ruleGuidance: this.state.preparedSnapshot.tree.rootDescription.markdown,
-				activeRules: this.state.preparedSnapshot.activeRules,
+				file: preparedFile,
+				candidates: preparedSnapshot.tree.destinations,
+				taxonomyRevision: preparedSnapshot.tree.revision,
+				ruleGuidance: preparedSnapshot.tree.rootDescription.markdown,
+				activeRules: preparedSnapshot.activeRules,
 			});
+			if (!canApplyClassificationResponse(this.state, requestId, preparedFile.path, preparedSnapshot)) return;
 			const latestTree = await context.classificationTreeService.getTree(context.rootPath);
 			if (!isRecommendationCurrent(recommendation, latestTree)) throw new Error(zhCN.classification.stale);
 			this.state.recommendation = recommendation;
@@ -326,9 +358,12 @@ export class ClassificationTabController {
 			this.state.status = '';
 			this.configurationError = false;
 		} catch (error) {
+			if (requestId !== null && preparedFile && preparedSnapshot && !canApplyClassificationResponse(this.state, requestId, preparedFile.path, preparedSnapshot)) return;
 			this.state.status = zhCN.classification.analysisFailed(error instanceof Error ? error.message : String(error));
 			this.configurationError = isConfigurationError(error);
 			if (this.configurationError) this.state.status = zhCN.classification.configurationRequired;
+		} finally {
+			if (requestId === null || this.state.classificationRequestId === requestId) this.state.pendingClassification = false;
 		}
 		await this.render(container, context);
 	}
@@ -340,6 +375,8 @@ export class ClassificationTabController {
 		this.state.recommendation = null;
 		this.state.recommendedPath = null;
 		this.state.movePreview = null;
+		this.state.classificationRequestId += 1;
+		this.state.pendingClassification = false;
 	}
 
 	private renderRecommendation(panel: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext, container: HTMLElement): void {
@@ -368,8 +405,8 @@ export class ClassificationTabController {
 			const correct = result.createEl('p');
 			correct.textContent = zhCN.classification.alreadyCorrect;
 		} else {
-			button(actions, zhCN.classification.previewMove, () => void this.previewMove(plan, context, container));
-			if (this.state.movePreview) button(actions, zhCN.classification.confirmMove, () => void this.confirmMove(context, container));
+			button(actions, zhCN.classification.previewMove, () => void this.previewMove(plan, context, container), this.state.pendingClassification);
+			if (this.state.movePreview) button(actions, zhCN.classification.confirmMove, () => void this.confirmMove(context, container), this.state.pendingClassification);
 		}
 		if (this.state.movePreview) {
 			const preview = result.createEl('pre');
