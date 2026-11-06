@@ -2,12 +2,24 @@ import { hashSnapshot } from '../changes/diff-preview';
 import { resolveFolderDescription } from './folder-description';
 import type { ClassificationNode, ClassificationTree, ClassificationVault, FolderDescription } from './types';
 
+function safeVaultPath(path: string): string | null {
+	const unified = path.replaceAll('\\', '/');
+	if (/\/{2,}/.test(unified)) return null;
+	const normalized = unified.replace(/^\/+|\/+$/g, '');
+	if (normalized.split('/').some((segment) => segment === '.' || segment === '..' || segment === '')) return null;
+	return normalized;
+}
+
 function normalizeVaultPath(path: string): string {
-	return path.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+	if (path === '') return '';
+	const normalized = safeVaultPath(path);
+	if (normalized === null) throw new Error(`Invalid Vault path: ${path}`);
+	return normalized;
 }
 
 function relativeSegments(path: string, rootPath: string): string[] | null {
-	const normalized = normalizeVaultPath(path);
+	const normalized = safeVaultPath(path);
+	if (normalized === null) return null;
 	if (rootPath.length === 0) return normalized ? normalized.split('/') : [];
 	if (!normalized.startsWith(`${rootPath}/`)) return null;
 	return normalized.slice(rootPath.length + 1).split('/');
@@ -108,19 +120,32 @@ async function buildClassificationTree(vault: ClassificationVault, rootPath: str
 }
 
 export class ClassificationTreeService {
-	private cache: { rootPath: string; tree: ClassificationTree } | null = null;
+	private cache: { rootPath: string; generation: number; tree: ClassificationTree } | null = null;
+	private inFlight: { rootPath: string; generation: number; promise: Promise<ClassificationTree> } | null = null;
+	private generation = 0;
 
 	constructor(private readonly vault: ClassificationVault) {}
 
 	invalidate(): void {
+		this.generation += 1;
 		this.cache = null;
+		this.inFlight = null;
 	}
 
 	async getTree(rootPath: string): Promise<ClassificationTree> {
 		const normalizedRoot = normalizeVaultPath(rootPath);
-		if (this.cache?.rootPath === normalizedRoot) return this.cache.tree;
-		const tree = await buildClassificationTree(this.vault, normalizedRoot);
-		this.cache = { rootPath: normalizedRoot, tree };
-		return tree;
+		const generation = this.generation;
+		if (this.cache?.rootPath === normalizedRoot && this.cache.generation === generation) return this.cache.tree;
+		if (this.inFlight?.rootPath === normalizedRoot && this.inFlight.generation === generation) return this.inFlight.promise;
+
+		const promise = buildClassificationTree(this.vault, normalizedRoot);
+		this.inFlight = { rootPath: normalizedRoot, generation, promise };
+		try {
+			const tree = await promise;
+			if (this.generation === generation) this.cache = { rootPath: normalizedRoot, generation, tree };
+			return tree;
+		} finally {
+			if (this.inFlight?.promise === promise) this.inFlight = null;
+		}
 	}
 }

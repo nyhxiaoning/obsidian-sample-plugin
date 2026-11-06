@@ -98,4 +98,57 @@ void describe('ClassificationTreeService', () => {
 		assert.deepEqual(tree.nodes, []);
 		assert.deepEqual(tree.destinations, []);
 	});
+
+	void it('rejects empty, current-directory, and parent-directory path segments before reading descriptions', async () => {
+		const reads: string[] = [];
+		const service = new ClassificationTreeService({
+			listFolderPaths: async () => ['kb/体系', 'kb/体系//目录', 'kb/体系/./目录', 'kb/体系/../目录'],
+			readOptional: async (path) => { reads.push(path); return null; },
+		});
+		const tree = await service.getTree('kb');
+		assert.deepEqual(tree.nodes.map((node) => ({ path: node.path, children: node.children })), [{ path: 'kb/体系', children: [] }]);
+		assert.deepEqual(tree.destinations, []);
+		assert.equal(reads.some((path) => /\/\/|\/\.\.?\//.test(path)), false);
+	});
+
+	void it('shares one in-flight build for concurrent reads of the same root', async () => {
+		let scans = 0;
+		let release!: (paths: string[]) => void;
+		const gate = new Promise<string[]>((resolve) => { release = resolve; });
+		const service = new ClassificationTreeService({
+			listFolderPaths: async () => { scans += 1; return gate; },
+			readOptional: async () => null,
+		});
+		const first = service.getTree('kb');
+		const second = service.getTree('kb');
+		await Promise.resolve();
+		assert.equal(scans, 1);
+		release([]);
+		assert.equal(await first, await second);
+	});
+
+	void it('does not cache a tree that completed after invalidation', async () => {
+		let scans = 0;
+		let release!: (paths: string[]) => void;
+		const gate = new Promise<string[]>((resolve) => { release = resolve; });
+		const service = new ClassificationTreeService({
+			listFolderPaths: async () => {
+				scans += 1;
+				return scans === 1 ? gate : ['kb/体系', 'kb/体系/资产', 'kb/体系/资产/技术'];
+			},
+			readOptional: async () => null,
+		});
+
+		const staleBuild = service.getTree('kb');
+		await Promise.resolve();
+		service.invalidate();
+		release([]);
+		assert.deepEqual((await staleBuild).destinations, []);
+
+		const fresh = await service.getTree('kb');
+		assert.deepEqual(fresh.destinations.map((node) => node.path), ['kb/体系/资产/技术']);
+		assert.equal(scans, 2);
+		assert.equal(await service.getTree('kb'), fresh);
+		assert.equal(scans, 2);
+	});
 });
