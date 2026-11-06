@@ -22,6 +22,7 @@ export function shouldInvalidateClassificationTree(path: string, rootPath: strin
 	const normalizedPath = safeVaultPath(path);
 	const normalizedRoot = rootPath === '' ? '' : safeVaultPath(rootPath);
 	if (normalizedPath === null || normalizedRoot === null) return false;
+	if (normalizedRoot.length > 0 && normalizedPath === normalizedRoot) return true;
 	const relative = normalizedRoot.length === 0
 		? normalizedPath
 		: normalizedPath.startsWith(`${normalizedRoot}/`)

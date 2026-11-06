@@ -165,4 +165,8 @@ void describe('ClassificationTreeService', () => {
 		assert.equal(shouldInvalidateClassificationTree('体系/分类/目录/README.md', ''), true);
 		assert.equal(shouldInvalidateClassificationTree('体系/分类/目录/笔记.md', ''), false);
 	});
+
+	void it('invalidates when the configured root itself is deleted or renamed', () => {
+		assert.equal(shouldInvalidateClassificationTree('kb', 'kb'), true);
+	});
 });
