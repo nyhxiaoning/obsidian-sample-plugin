@@ -49,4 +49,15 @@ void describe('classification AI contract', () => {
 		}
 		assert.throws(() => parseClassificationRecommendation('{}', request), /destinationPath/);
 	});
+
+	void it('rejects non-exact paths and malformed required values', () => {
+		assert.throws(
+			() => parseClassificationRecommendation(JSON.stringify({ destinationPath: ' kb/02-个人第二大脑/02-资产/技术知识 ', rationale: '理由' }), request),
+			/candidate/,
+		);
+		assert.throws(() => parseClassificationRecommendation('{not-json}', request), /invalid JSON/);
+		assert.throws(() => parseClassificationRecommendation('[]', request), /object/);
+		assert.throws(() => parseClassificationRecommendation(JSON.stringify({ destinationPath: request.candidates[0]?.path }), request), /rationale/);
+		assert.throws(() => parseClassificationRecommendation(JSON.stringify({ destinationPath: request.candidates[0]?.path, rationale: '   ' }), request), /rationale/);
+	});
 });

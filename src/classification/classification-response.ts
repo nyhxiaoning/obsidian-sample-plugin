@@ -15,13 +15,20 @@ function nonEmptyString(value: unknown, field: string): string {
 	return value.trim();
 }
 
+function exactPath(value: unknown): string {
+	if (typeof value !== 'string' || value.trim() === '') {
+		throw new Error('AI classification response destinationPath must be a non-empty string');
+	}
+	return value;
+}
+
 export function parseClassificationRecommendation(text: string, request: ClassificationRequest): ClassificationRecommendation {
 	const parsed = parseJson(text);
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 		throw new Error('AI classification response must be an object');
 	}
 	const record = parsed as Record<string, unknown>;
-	const destinationPath = nonEmptyString(record.destinationPath, 'destinationPath');
+	const destinationPath = exactPath(record.destinationPath);
 	const rationale = nonEmptyString(record.rationale, 'rationale');
 	if (!request.candidates.some((candidate) => candidate.path === destinationPath)) {
 		throw new Error('AI classification response destinationPath must be an exact current candidate');
