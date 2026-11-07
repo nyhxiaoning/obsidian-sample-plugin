@@ -2,27 +2,23 @@
 
 Prompt Daily Todo is an Obsidian desktop plugin for maintaining a structured knowledge base and generating daily plans from a local Markdown workflow. It combines deterministic local checks and file operations with optional AI suggestions. All file changes require an explicit user confirmation.
 
-插件默认使用简体中文界面，包含分类导航、每日计划速览和面试模块等功能页。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
+插件默认使用简体中文界面，当前 UI 提供每日计划速览和面试模块两个功能页。分类导航相关服务与源代码仍然保留，用于兼容已有配置；分类导航不再作为当前 UI 页面或入口显示。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
 
 ## Features
 
-The plugin opens a knowledge base panel with the following tabs:
+The plugin's current UI provides the following planning tabs:
 
-- **分类导航** — the first tab is a three-level, breadcrumb-and-card browser below the configured knowledge-base root. Folder explanations come from `README.md`, then `_索引.md`, with a local fallback when neither exists. Select any folder to read its full explanation; only existing third-level folders are valid AI destinations.
 - **每日计划速览** — review and edit the current session's daily Todo overview.
 - **面试模块** — maintain a six-part interview preparation plan with dates, countdowns, and completion states.
+
+Classification navigation services and source code remain retained for compatibility with existing configuration and internal integrations, but classification navigation is hidden from the current UI and is not presented as a feature page or entry point.
+
+Other capabilities remain available through their respective commands and settings:
+
 - **Overview** — check or regenerate the knowledge-base index and open the configured folder.
 - **Rules** — edit `知识库规则.md` through structured settings, explanatory content, and the complete Markdown source. Invalid structured rules can still be saved as Markdown, while the most recent valid configuration remains active.
 - **AI organize** — manually analyze the current document by default, or switch to the current folder, for classification, summaries, related links, and proposed changes.
 - **Daily backfill** — review the day's raw material at the end of the day and run a manual weekly review for associations, conflicts, omissions, stale knowledge, and skill candidates.
-
-### Hierarchical filing workflow
-
-In **分类导航**, the active Markdown note is selected by default. Use **选择其他文件** to search for a different note; folder explanation files (`README.md` and `_索引.md`) are excluded from this picker.
-
-To classify a note, first prepare and inspect the upload preview, then explicitly confirm the upload. The preview contains the selected note, the root classification guide, all valid third-level destinations, and the active rules snapshot—the same information that is sent to the configured AI provider. AI can recommend only one existing third-level folder. The plugin validates the returned path locally and highlights the recommended destination.
-
-AI never creates a folder, changes a file, or overwrites a target. A recommended move is shown as `source path → target path`; you must separately select **预览移动** and then **确认移动**. The plugin rejects stale source files, changed classification trees, root-escaping paths, and destination collisions.
 
 The daily planner uses the configured `AI-Daily-Planner` folder as its source workflow. It reads the planning rules, task pool, personal configuration, execution review, and Markdown template, then prepares a plan for review before saving it as `Daily/YYYY-MM-DD.md`. Existing daily files are never overwritten.
 
