@@ -33,7 +33,7 @@ The **面试模块** is a local, persistent checklist for interview preparation.
 5. **数据库基本使用**
 6. **AI面试题和Agent应用**
 
-Each row can be marked complete and has editable start and due dates. The module shows a local-date countdown: `还有 N 天`, `今天截止`, or `已逾期 N 天`; completed rows and subtasks are visually de-emphasized. Completion states, titles, and date changes are saved in the plugin's local settings and remain after Obsidian restarts. Select **重置默认安排** to restore all six modules, their four first-module subtasks, and the default eight-day schedule.
+Each row can be marked complete, has editable start and due dates, and provides controls to add or delete Todo items. The first module starts with four default subtasks; the other five modules start empty but can each receive any number of Todo items. The module shows a local-date countdown: `还有 N 天`, `今天截止`, or `已逾期 N 天`; completed rows and subtasks are visually de-emphasized. Todo items, completion states, titles, and date changes are saved in the plugin's local settings and remain after Obsidian restarts. Select **重置默认安排** to restore all six modules, their four first-module subtasks, and the default eight-day schedule.
 
 ## Installation and development
 
