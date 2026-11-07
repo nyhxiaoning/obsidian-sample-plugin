@@ -66,7 +66,30 @@
 .daily-plan-empty { margin: 8px 0; font-size: var(--font-ui-small); }
 .daily-plan-add { margin-top: 10px; }
 .daily-plan-add-button { flex: 0 0 auto; }
+.interview-plan-heading { margin-bottom: 4px; }
+.interview-plan-description { margin: 4px 0 10px; color: var(--text-muted); }
+.interview-plan-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.interview-reset-button { flex: 0 0 auto; }
+.interview-plan-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.interview-module-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 0.8fr) auto; grid-template-areas: 'header dates countdown' 'subtasks subtasks subtasks'; gap: 8px 12px; min-width: 0; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); }
+.interview-module-header { grid-area: header; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.interview-module-checkbox, .interview-subtask-checkbox { flex: 0 0 auto; }
+.interview-module-title { min-width: 0; width: 100%; box-sizing: border-box; }
+.interview-module-dates { grid-area: dates; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.interview-date-field { min-width: 0; }
+.interview-date-label { display: block; margin-bottom: 3px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.interview-start-date, .interview-due-date { width: 100%; min-width: 0; box-sizing: border-box; }
+.interview-countdown { grid-area: countdown; align-self: center; justify-self: end; white-space: nowrap; color: var(--text-muted); font-size: var(--font-ui-small); }
+.interview-countdown.is-due-today { color: var(--text-warning); font-weight: var(--font-semibold); }
+.interview-countdown.is-overdue { color: var(--text-error); font-weight: var(--font-semibold); }
+.interview-module-row.is-completed { border-color: var(--background-modifier-border); }
+.interview-module-row.is-completed .interview-module-title, .interview-module-row.is-completed .interview-countdown { color: var(--text-muted); text-decoration: line-through; }
+.interview-subtasks { grid-area: subtasks; display: flex; flex-direction: column; gap: 5px; margin: 1px 0 0 27px; padding-left: 10px; border-left: 2px solid var(--background-modifier-border); }
+.interview-subtask { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-normal); }
+.interview-subtask-label { min-width: 0; overflow-wrap: anywhere; }
+.interview-subtask.is-completed .interview-subtask-label { color: var(--text-muted); text-decoration: line-through; }
 @media (max-width: 520px) { .classification-card-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .daily-plan-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .classification-system-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 420px) { .knowledge-base-header { display: block; } .knowledge-base-tabs button { flex: 1 1 45%; } .classification-system-tabs { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .interview-module-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'header countdown' 'dates dates' 'subtasks subtasks'; } .interview-countdown { justify-self: end; } }
+@media (max-width: 420px) { .knowledge-base-header { display: block; } .knowledge-base-tabs button { flex: 1 1 45%; } .classification-system-tabs { grid-template-columns: 1fr; } .interview-module-dates { grid-template-columns: 1fr; } .interview-module-row { padding: 8px; } .interview-subtasks { margin-left: 24px; padding-left: 8px; } }

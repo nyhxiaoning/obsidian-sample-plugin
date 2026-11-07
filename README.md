@@ -2,13 +2,15 @@
 
 Prompt Daily Todo is an Obsidian desktop plugin for maintaining a structured knowledge base and generating daily plans from a local Markdown workflow. It combines deterministic local checks and file operations with optional AI suggestions. All file changes require an explicit user confirmation.
 
-插件默认使用简体中文界面，包含分类导航、概览、规则、AI 整理和每日知识回填五个功能页。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
+插件默认使用简体中文界面，包含分类导航、每日计划速览和面试模块等功能页。命令、配置键、规则 YAML 字段和技术路径保持原样，便于兼容已有配置。
 
 ## Features
 
-The plugin opens a five-tab knowledge base panel:
+The plugin opens a knowledge base panel with the following tabs:
 
 - **分类导航** — the first tab is a three-level, breadcrumb-and-card browser below the configured knowledge-base root. Folder explanations come from `README.md`, then `_索引.md`, with a local fallback when neither exists. Select any folder to read its full explanation; only existing third-level folders are valid AI destinations.
+- **每日计划速览** — review and edit the current session's daily Todo overview.
+- **面试模块** — maintain a six-part interview preparation plan with dates, countdowns, and completion states.
 - **Overview** — check or regenerate the knowledge-base index and open the configured folder.
 - **Rules** — edit `知识库规则.md` through structured settings, explanatory content, and the complete Markdown source. Invalid structured rules can still be saved as Markdown, while the most recent valid configuration remains active.
 - **AI organize** — manually analyze the current document by default, or switch to the current folder, for classification, summaries, related links, and proposed changes.
@@ -23,6 +25,19 @@ To classify a note, first prepare and inspect the upload preview, then explicitl
 AI never creates a folder, changes a file, or overwrites a target. A recommended move is shown as `source path → target path`; you must separately select **预览移动** and then **确认移动**. The plugin rejects stale source files, changed classification trees, root-escaping paths, and destination collisions.
 
 The daily planner uses the configured `AI-Daily-Planner` folder as its source workflow. It reads the planning rules, task pool, personal configuration, execution review, and Markdown template, then prepares a plan for review before saving it as `Daily/YYYY-MM-DD.md`. Existing daily files are never overwritten.
+
+### Interview module
+
+The **面试模块** is a local, persistent checklist for interview preparation. Its default plan starts on 2026-11-07 and gives each module an eight-day window, with due dates on 2026-11-14, 2026-11-22, 2026-11-30, 2026-12-08, 2026-12-16, and 2026-12-24. The six default modules are:
+
+1. **基础知识试卷部分** — includes four independently checkable subtasks: 基础知识试卷 1、基础知识试卷 2、基础知识试卷 3、基础知识试卷 4。
+2. **全栈常见核心问题**
+3. **项目工作亮点整理**
+4. **性能与工程化**
+5. **数据库基本使用**
+6. **AI面试题和Agent应用**
+
+Each row can be marked complete and has editable start and due dates. The module shows a local-date countdown: `还有 N 天`, `今天截止`, or `已逾期 N 天`; completed rows and subtasks are visually de-emphasized. Completion states, titles, and date changes are saved in the plugin's local settings and remain after Obsidian restarts. Select **重置默认安排** to restore all six modules, their four first-module subtasks, and the default eight-day schedule.
 
 ## Installation and development
 
