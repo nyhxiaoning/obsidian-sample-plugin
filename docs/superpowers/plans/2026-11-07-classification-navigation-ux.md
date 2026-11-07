@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make classification navigation start with the root README, provide a default entry plus three explicit first-level system tabs, support collapsible README guidance, and expose a clear `AI 分析当前分类` action for the selected file.
+**Goal:** Make classification navigation start with the Vault root `README.md`, provide a default entry plus three explicit first-level system tabs, support collapsible README guidance, and expose a clear `AI 分析当前分类` action for the selected file.
 
 **Architecture:** Keep `ClassificationTabController` as the owner of browsing and AI state. Add a nullable first-level selection separate from the existing drill-down segments, render fixed tabs from the classification tree, and reuse the existing tree service's README fallback. Render guidance as a native disclosure section and preserve the current AI upload confirmation, stale-response protection, move preview, and confirmation flow.
 
@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- The initial view activates `默认选择` and shows the root README expanded.
+- The initial view activates `默认选择` and shows the Vault root `README.md` expanded.
 - Fixed tabs are `默认选择`, `01-个人成长系统`, `02-个人第二大脑`, and `03-价值写作系统` in that order.
 - A selected first-level tab shows its README and only direct child folders.
 - README guidance is expanded by default and can be collapsed to title-only display.
@@ -70,7 +70,7 @@ The helper sets `selectedTopLevelPath`, clears `selectedSegments`, `recommendati
 
 - [ ] **Step 4: Render fixed tabs and root breadcrumb behavior**
 
-Add a tab row before the breadcrumb. Render `默认选择` first; it calls `selectClassificationTopLevel(state, null)` and rerenders as the active root view. Render the three exact system labels from localized copy, resolve each label against `tree.nodes`, and disable a system button when absent. A system tab calls the helper with the matching node path and rerenders. Keep breadcrumb segments relative to the selected top-level node so root navigation and parent navigation remain deterministic.
+Add a tab row before the breadcrumb. Render `默认选择` first; it calls `selectClassificationTopLevel(state, null)` and rerenders as the active root view. When the default view renders, read `README.md` from the Vault root and pass its parsed description to the disclosure renderer. Render the three exact system labels from localized copy, resolve each label against `tree.nodes`, and disable a system button when absent. A system tab calls the helper with the matching node path and rerenders. Keep breadcrumb segments relative to the selected top-level node so root navigation and parent navigation remain deterministic.
 
 - [ ] **Step 5: Render README guidance as native disclosure**
 

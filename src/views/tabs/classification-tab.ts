@@ -4,6 +4,8 @@ import type { ChangeApplier } from '../../changes/change-applier';
 import type { AiClient, AiClientError } from '../../ai/openai-compatible-client';
 import { buildClassificationUploadPreview, createClassificationMovePlan, filterClassificationFiles, isRecommendationCurrent } from '../../classification/classification-workflow';
 import type { ClassificationNode, ClassificationTree, ClassificationRecommendation } from '../../classification/types';
+import { extractFolderDescription } from '../../classification/folder-description';
+import type { FolderDescription } from '../../classification/types';
 import type { KnowledgeRules } from '../../rules/rule-schema';
 import type { ClassificationTreeService } from '../../classification/classification-tree-service';
 import type { RuleStore } from '../../rules/rule-store';
@@ -208,9 +210,19 @@ export class ClassificationTabController {
 		}
 		this.renderSystemTabs(container, tree, context);
 		this.renderBreadcrumb(container, tree, context);
-		this.renderNodes(container, tree, context);
+		const defaultDescription = this.state.selectedTopLevelPath === null
+			? await this.loadDefaultDescription(context)
+			: null;
+		this.renderNodes(container, tree, context, defaultDescription ?? undefined);
 		this.renderFilePanel(container, tree, context);
 		this.renderStatus(container, context);
+	}
+
+	private async loadDefaultDescription(context: ClassificationTabContext): Promise<FolderDescription | null> {
+		if (typeof context.app.vault.getAbstractFileByPath !== 'function' || typeof context.app.vault.cachedRead !== 'function') return null;
+		const file = context.app.vault.getAbstractFileByPath('README.md');
+		if (!isMarkdownFile(file)) return null;
+		return extractFolderDescription(await context.app.vault.cachedRead(file), 'README');
 	}
 
 	private renderSystemTabs(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
@@ -266,10 +278,10 @@ export class ClassificationTabController {
 		}
 	}
 
-	private renderNodes(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
+	private renderNodes(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext, defaultDescription?: FolderDescription): void {
 		const selected = this.state.selectedSegments.length > 0 ? findNode(tree.nodes, this.state.selectedSegments.at(-1) ?? '') : null;
 		if (selected) this.renderDescription(container, selected, context);
-		else this.renderRootDescription(container, tree, context);
+		else this.renderRootDescription(container, tree, context, defaultDescription);
 
 		const nodes = getClassificationChildNodes(tree, this.state.selectedSegments);
 		const grid = container.createDiv();
@@ -296,8 +308,8 @@ export class ClassificationTabController {
 		}
 	}
 
-	private renderRootDescription(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
-		this.renderDescriptionContent(container, tree.rootPath, tree.rootDescription.title, tree.rootDescription.markdown, tree.rootDescription.warning, context);
+	private renderRootDescription(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext, description = tree.rootDescription): void {
+		this.renderDescriptionContent(container, tree.rootPath, description.title, description.markdown, description.warning, context);
 	}
 
 	private renderDescription(container: HTMLElement, node: ClassificationNode, context: ClassificationTabContext): void {

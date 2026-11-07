@@ -284,4 +284,20 @@ void describe('classification card rendering contract', () => {
 		assert.ok(queryAll(container, (el) => el.tag === 'summary').length === 1);
 		assert.ok(queryAll(container, (el) => el.tag === 'button' && el.textContent === 'AI 分析当前分类').length === 1);
 	});
+
+	void it('uses the Vault root README for the default selection', async () => {
+		const controller = new ClassificationTabController();
+		(controller as unknown as { state: ReturnType<typeof createClassificationTabState> }).state.selectedFilePath = 'Inbox/一.md';
+		const context = mockContext(tree);
+		context.app.vault = {
+			getAbstractFileByPath: (path: string) => path === 'README.md' ? { path, extension: 'md' } : null,
+			cachedRead: async () => '# 最新总说明\n\n这是默认入口。',
+		} as unknown as ClassificationTabContext['app']['vault'];
+		const container = new MockElement('div');
+		await controller.render(container as unknown as HTMLElement, context);
+
+		const details = queryAll(container, (el) => el.tag === 'details')[0]!;
+		assert.equal(details.children.find((child) => child.tag === 'summary')?.textContent, '最新总说明');
+		assert.equal(details.children.find((child) => child.tag === 'pre')?.textContent, '# 最新总说明\n\n这是默认入口。');
+	});
 });
