@@ -1,36 +1,22 @@
 import { ItemView, MarkdownRenderer, TFolder, WorkspaceLeaf } from 'obsidian';
 import type KnowledgeBasePlugin from '../main';
-import type { RuleStore } from '../rules/rule-store';
-import type { LocalCheckEngine } from '../checks/local-check-engine';
-import type { ChangeApplier } from '../changes/change-applier';
-import type { IndexRunner } from '../types';
-import type { AiClient } from '../ai/openai-compatible-client';
-import type { DailyBackfillService } from '../daily/daily-backfill-service';
 import { ClassificationTreeService, shouldInvalidateClassificationTree } from '../classification/classification-tree-service';
-import { renderOverviewTab } from './tabs/overview-tab';
-import { renderRulesTab } from './tabs/rules-tab';
-import { renderAiOrganizeTab } from './tabs/ai-organize-tab';
-import { renderDailyBackfillTab } from './tabs/daily-backfill-tab';
 import { ClassificationTabController } from './tabs/classification-tab';
+import { DailyPlanTabController } from './tabs/daily-plan-tab';
 import { zhCN } from '../i18n/zh-CN';
 
 export const VIEW_TYPE_KNOWLEDGE_BASE = 'knowledge-base-assistant-view';
-export type KnowledgeBaseTab = 'classification' | 'overview' | 'rules' | 'ai-organize' | 'daily-backfill';
+export type KnowledgeBaseTab = 'classification' | 'daily-plan';
 
 export interface KnowledgeBaseViewServices {
 	plugin: KnowledgeBasePlugin;
-	ruleStore: RuleStore;
-	checkEngine: LocalCheckEngine;
-	changeApplier: ChangeApplier;
-	indexRunner: IndexRunner;
-	aiClient: AiClient;
-	dailyService: DailyBackfillService;
 	classificationTreeService: ClassificationTreeService;
 }
 
 export class KnowledgeBaseView extends ItemView {
 	private activeTab: KnowledgeBaseTab = 'classification';
 	private readonly classificationTab = new ClassificationTabController();
+	private readonly dailyPlanTab = new DailyPlanTabController();
 
 	constructor(leaf: WorkspaceLeaf, private readonly services: KnowledgeBaseViewServices) {
 		super(leaf);
@@ -68,10 +54,7 @@ export class KnowledgeBaseView extends ItemView {
 		const tabs = contentEl.createDiv('knowledge-base-tabs');
 		const tabLabels: Array<[KnowledgeBaseTab, string]> = [
 			['classification', zhCN.tabs.classification],
-			['overview', zhCN.tabs.overview],
-			['rules', zhCN.tabs.rules],
-			['ai-organize', zhCN.tabs.aiOrganize],
-			['daily-backfill', zhCN.tabs.dailyBackfill],
+			['daily-plan', zhCN.tabs.dailyPlan],
 		];
 		for (const [tab, label] of tabLabels) {
 			const button = tabs.createEl('button', { text: label });
@@ -80,22 +63,18 @@ export class KnowledgeBaseView extends ItemView {
 		}
 
 		const body = contentEl.createDiv('knowledge-base-tab-content');
-		const effectiveRules = await this.services.ruleStore.loadEffectiveRules().catch(() => null);
-		const context = { app: this.app, plugin: this.services.plugin, rootPath: this.services.plugin.settings.knowledgeBaseRoot, effectiveRules };
+		const rootPath = this.services.plugin.settings.knowledgeBaseRoot;
 		if (this.activeTab === 'classification') {
 			await this.classificationTab.render(body, {
 				app: this.app,
 				plugin: this.services.plugin,
-				rootPath: context.rootPath,
+				rootPath,
 				classificationTreeService: this.services.classificationTreeService,
 				revealFolder: async (path) => this.revealFolder(path),
 				renderMarkdown: (markdown, container) => MarkdownRenderer.render(this.app, markdown, container, '', this),
 			});
 		}
-		if (this.activeTab === 'overview') renderOverviewTab(body, { ...context, indexRunner: this.services.indexRunner, ruleStore: this.services.ruleStore, checkEngine: this.services.checkEngine });
-		if (this.activeTab === 'rules') renderRulesTab(body, { ...context, ruleStore: this.services.ruleStore });
-		if (this.activeTab === 'ai-organize') renderAiOrganizeTab(body, { ...context, ruleStore: this.services.ruleStore, checkEngine: this.services.checkEngine, aiClient: this.services.aiClient, changeApplier: this.services.changeApplier });
-		if (this.activeTab === 'daily-backfill') renderDailyBackfillTab(body, { ...context, ruleStore: this.services.ruleStore, dailyService: this.services.dailyService, aiClient: this.services.aiClient, changeApplier: this.services.changeApplier });
+		if (this.activeTab === 'daily-plan') this.dailyPlanTab.render(body);
 	}
 
 	private handleClassificationVaultChange(...paths: string[]): void {

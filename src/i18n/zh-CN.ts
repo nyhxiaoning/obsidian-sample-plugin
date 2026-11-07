@@ -9,10 +9,7 @@ export const zhCN = {
 	},
 	tabs: {
 		classification: '分类导航',
-		overview: '概览',
-		rules: '规则',
-		aiOrganize: 'AI 整理',
-		dailyBackfill: '每日知识回填',
+		dailyPlan: '每日计划速览',
 	},
 	classification: {
 		heading: '三级分类导航',
@@ -26,6 +23,14 @@ export const zhCN = {
 		showInExplorer: '在文件管理器中显示',
 		rootMissing: (path: string) => `找不到分类根目录：${path || 'Vault 根目录'}`,
 		warning: (message: string) => `说明读取提示：${message}`,
+	},
+	dailyPlan: {
+		heading: '每日计划速览',
+		desc: '只保留在当前会话中，关闭或重新加载插件后会清空。',
+		empty: '今天还没有安排。',
+		placeholder: '输入一项 Todo',
+		add: '添加',
+		remove: '删除',
 	},
 	settings: {
 		configuration: '配置',

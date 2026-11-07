@@ -53,6 +53,20 @@
 .classification-description details[open] > summary { margin-bottom: 8px; }
 .classification-description pre { max-height: 260px; overflow: auto; white-space: pre-wrap; background: var(--background-secondary); padding: 8px; }
 .classification-description > div { overflow-wrap: anywhere; }
+.daily-plan-heading { margin-bottom: 4px; }
+.daily-plan-date, .daily-plan-intro, .daily-plan-empty { color: var(--text-muted); }
+.daily-plan-date, .daily-plan-intro { margin: 4px 0; }
+.daily-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.daily-plan-category { min-width: 0; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); }
+.daily-plan-category-heading { margin: 0 0 8px; }
+.daily-plan-todos { display: flex; flex-direction: column; gap: 6px; }
+.daily-plan-todo, .daily-plan-add { display: flex; align-items: center; gap: 6px; }
+.daily-plan-todo-input, .daily-plan-input { min-width: 0; flex: 1; box-sizing: border-box; }
+.daily-plan-todo.is-completed .daily-plan-todo-input { color: var(--text-muted); text-decoration: line-through; }
+.daily-plan-empty { margin: 8px 0; font-size: var(--font-ui-small); }
+.daily-plan-add { margin-top: 10px; }
+.daily-plan-add-button { flex: 0 0 auto; }
 @media (max-width: 520px) { .classification-card-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .daily-plan-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .classification-system-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .knowledge-base-header { display: block; } .knowledge-base-tabs button { flex: 1 1 45%; } .classification-system-tabs { grid-template-columns: 1fr; } }
