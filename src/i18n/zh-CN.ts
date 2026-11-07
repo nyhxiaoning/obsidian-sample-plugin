@@ -10,6 +10,7 @@ export const zhCN = {
 	tabs: {
 		classification: '分类导航',
 		dailyPlan: '每日计划速览',
+		interview: '面试模块',
 	},
 	classification: {
 		heading: '三级分类导航',
@@ -31,6 +32,33 @@ export const zhCN = {
 		placeholder: '输入一项 Todo',
 		add: '添加',
 		remove: '删除',
+	},
+	interview: {
+		heading: '面试模块',
+		desc: '按每个模块 8 天的节奏推进面试准备，完成状态和日期会自动保存。',
+		reset: '重置默认安排',
+		startDate: '开始日期',
+		dueDate: '截止日期',
+		completed: '已完成',
+		subtask: '子任务',
+		countdown: '倒计时',
+		upcoming: (days: number) => `还有 ${days} 天`,
+		dueToday: '今天截止',
+		overdue: (days: number) => `已逾期 ${days} 天`,
+		moduleTitles: [
+			'基础知识试卷部分',
+			'全栈常见核心问题',
+			'项目工作亮点整理',
+			'性能与工程化',
+			'数据库基本使用',
+			'AI面试题和Agent应用',
+		],
+		subtaskTitles: [
+			'基础知识试卷 1',
+			'基础知识试卷 2',
+			'基础知识试卷 3',
+			'基础知识试卷 4',
+		],
 	},
 	settings: {
 		configuration: '配置',
