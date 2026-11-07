@@ -1,7 +1,16 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import type { AiClient } from '../ai/openai-compatible-client';
-import { DailyPlannerService, type DailyPlannerSources } from '../daily/daily-planner-service';
+import { DailyPlannerService } from '../daily/daily-planner-service';
 import { validateDailyPlan, type DailyPlanValidationResult } from '../daily/daily-plan-validator';
+import {
+	createDailyTodoState,
+	parseDailyTodoDate,
+	canGenerateDailyTodo,
+	dailyTodoSourceActionLabel,
+	getDailyTodoSaveGuard,
+	sourcePreviewActionLabel,
+	toggleSourcePreview,
+} from './daily-todo-helpers';
 import { zhCN } from '../i18n/zh-CN';
 
 export const VIEW_TYPE_DAILY_TODO = 'prompt-daily-todo-view';
@@ -9,50 +18,6 @@ export const VIEW_TYPE_DAILY_TODO = 'prompt-daily-todo-view';
 export interface DailyTodoViewServices {
 	aiClient: AiClient;
 	dailyPlannerService: DailyPlannerService;
-}
-
-export interface DailyTodoState {
-	date: string;
-	extraConstraints: string;
-	sourcesChecked: boolean;
-	uploadConfirmed: boolean;
-	sources: DailyPlannerSources | null;
-	preview: string;
-	validation: DailyPlanValidationResult | null;
-}
-
-export function formatDailyTodoDate(date: Date): string {
-	if (Number.isNaN(date.getTime())) throw new Error(zhCN.dailyTodo.dateInvalid);
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-export function parseDailyTodoDate(value: string): Date | null {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-	const parts = value.split('-').map(Number);
-	const year = parts[0];
-	const month = parts[1];
-	const day = parts[2];
-	if (year === undefined || month === undefined || day === undefined) return null;
-	const date = new Date(year, month - 1, day);
-	return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
-}
-
-export function createDailyTodoState(date = new Date()): DailyTodoState {
-	return { date: formatDailyTodoDate(date), extraConstraints: '', sourcesChecked: false, uploadConfirmed: false, sources: null, preview: '', validation: null };
-}
-
-export function canGenerateDailyTodo(state: Pick<DailyTodoState, 'sourcesChecked' | 'uploadConfirmed' | 'sources'>): boolean {
-	return state.sourcesChecked && state.uploadConfirmed && Boolean(state.sources) && (state.sources?.status.every((source) => source.exists) ?? false);
-}
-
-export function dailyTodoSourceActionLabel(sourcesChecked: boolean): string {
-	return sourcesChecked ? zhCN.dailyTodo.recheckSources : zhCN.dailyTodo.checkSources;
-}
-
-export function getDailyTodoSaveGuard(state: Pick<DailyTodoState, 'preview' | 'validation'>): { allowed: boolean; reason?: string } {
-	if (!state.preview.trim()) return { allowed: false, reason: zhCN.dailyTodo.noPlan };
-	if (!state.validation?.valid) return { allowed: false, reason: zhCN.dailyTodo.invalid };
-	return { allowed: true };
 }
 
 export class DailyTodoView extends ItemView {
@@ -120,10 +85,26 @@ export class DailyTodoView extends ItemView {
 				row.setText(`${source.exists ? '✓' : '✗'} ${source.path} — ${source.exists ? zhCN.dailyTodo.available : zhCN.dailyTodo.missing}`);
 			}
 			if (this.state.sources.sources.length > 0) {
-				sourcesEl.createEl('pre', {
-					cls: 'daily-todo-source-preview',
-					text: this.state.sources.sources.map((source) => `--- ${source.path} ---\n${source.content}`).join('\n\n'),
+				const previewWrap = sourcesEl.createDiv('daily-todo-source-preview-wrap');
+				const toggle = previewWrap.createEl('button', {
+					cls: 'daily-todo-source-preview-toggle',
+					text: sourcePreviewActionLabel(this.state.sourcePreviewCollapsed),
 				});
+				toggle.addEventListener('click', () => {
+					toggleSourcePreview(this.state);
+					void this.render();
+				});
+				if (this.state.sourcePreviewCollapsed) {
+					previewWrap.createEl('p', {
+						cls: 'daily-todo-description',
+						text: zhCN.dailyTodo.sourcesCollapsed(this.state.sources.sources.length),
+					});
+				} else {
+					previewWrap.createEl('pre', {
+						cls: 'daily-todo-source-preview',
+						text: this.state.sources.sources.map((source) => `--- ${source.path} ---\n${source.content}`).join('\n\n'),
+					});
+				}
 			}
 		} else sourcesEl.createEl('p', { cls: 'daily-todo-description', text: zhCN.dailyTodo.checkFirst });
 
