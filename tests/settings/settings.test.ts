@@ -28,6 +28,31 @@ void test('backfills local provider settings for existing configuration', () => 
 	);
 });
 
+void test('backfills the default interview plan for existing configuration', () => {
+	const normalized = normalizeSettings({});
+
+	equal(normalized.interviewPlan.modules.length, 6);
+	equal(normalized.interviewPlan.modules[0]?.subtasks.length, 4);
+});
+
+void test('merges a partial persisted interview plan with its defaults', () => {
+	const partial = normalizeSettings({
+		interviewPlan: {
+			version: 1,
+			startDate: '2026-11-07',
+			modules: [{
+				id: 'basic-knowledge',
+				completed: true,
+				subtasks: [{ id: 'basic-1', text: '自定义', completed: true }],
+			}],
+		} as never,
+	});
+
+	equal(partial.interviewPlan.modules[0]?.completed, true);
+	equal(partial.interviewPlan.modules[0]?.subtasks[0]?.text, '自定义');
+	equal(partial.interviewPlan.modules.length, 6);
+});
+
 void test('changing a local executable clears its previous test state', () => {
 	const provider = clearLocalProviderTestState({
 		executablePath: '/custom/codex',

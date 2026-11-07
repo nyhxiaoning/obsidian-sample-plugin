@@ -1,4 +1,9 @@
 import { resolveDefaultCliPaths } from './ai/cli-path-resolver';
+import {
+	createDefaultInterviewPlan,
+	normalizeInterviewPlan,
+	type InterviewPlanState,
+} from './interview/interview-plan';
 
 export type AiProviderKind = 'custom' | 'codex' | 'claude' | 'gemini' | 'opencode';
 
@@ -24,6 +29,7 @@ export interface KnowledgeBaseSettings {
 	model: string;
 	apiKey: string;
 	requestTimeoutMs: number;
+	interviewPlan: InterviewPlanState;
 }
 
 export const DEFAULT_SETTINGS: KnowledgeBaseSettings = {
@@ -43,6 +49,7 @@ export const DEFAULT_SETTINGS: KnowledgeBaseSettings = {
 	model: '',
 	apiKey: '',
 	requestTimeoutMs: 60000,
+	interviewPlan: createDefaultInterviewPlan(),
 };
 
 export function normalizeSettings(data: Partial<KnowledgeBaseSettings> | null | undefined): KnowledgeBaseSettings {
@@ -57,6 +64,7 @@ export function normalizeSettings(data: Partial<KnowledgeBaseSettings> | null | 
 			gemini: mergeLocalCliProvider('gemini', partialProviders?.gemini, defaults.gemini),
 			opencode: mergeLocalCliProvider('opencode', partialProviders?.opencode, defaults.opencode),
 		},
+		interviewPlan: normalizeInterviewPlan(data?.interviewPlan),
 	};
 }
 
