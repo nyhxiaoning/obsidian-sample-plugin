@@ -17,6 +17,7 @@ export const zhCN = {
 	classification: {
 		heading: '三级分类导航',
 		desc: '按体系、分类和具体文件夹逐级浏览。AI 只会推荐现有的第三级文件夹。',
+		systemTabs: ['01-个人成长系统', '02-个人第二大脑', '03-价值写作系统'],
 		root: '分类根目录',
 		backToParent: '返回上一级',
 		noDescription: '暂无说明',
@@ -30,7 +31,7 @@ export const zhCN = {
 		uploadConfirmation: '确认将以上内容发送给当前 AI 服务商',
 		uploadConfirmationDesc: '勾选前不会发送当前文件、分类说明或规则快照。',
 		preview: '上传预览',
-		analyze: 'AI 推荐分类',
+		analyze: 'AI 分析当前分类',
 		analyzing: '正在请求 AI 分类…',
 		stale: '分类目录已变更，请重新准备并分析。',
 		analysisFailed: (message: string) => `AI 分类失败：${message}`,

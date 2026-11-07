@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, goToParent, selectClassificationPath, ClassificationTabController } from '../../src/views/tabs/classification-tab';
+import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, goToParent, selectClassificationPath, selectClassificationTopLevel, ClassificationTabController } from '../../src/views/tabs/classification-tab';
 import type { ClassificationNode, ClassificationTree, FolderDescription } from '../../src/classification/types';
 import type { ClassificationTabContext } from '../../src/views/tabs/classification-tab';
 
@@ -164,6 +164,22 @@ void describe('classification tab state', () => {
 		start();
 		assert.equal(providerCalls, 1);
 	});
+
+	void it('starts at the root and preserves the selected file when switching systems', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		assert.equal(state.selectedTopLevelPath, null);
+		state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
+		selectClassificationTopLevel(state, 'kb/收藏');
+		assert.equal(state.selectedTopLevelPath, 'kb/收藏');
+		assert.deepEqual(state.selectedSegments, ['kb/收藏']);
+		assert.equal(state.selectedFilePath, 'Inbox/一.md');
+		state.selectedSegments = ['kb/收藏', 'kb/收藏/笔记'];
+		selectClassificationTopLevel(state, 'kb/收藏');
+		assert.deepEqual(state.selectedSegments, ['kb/收藏']);
+		selectClassificationTopLevel(state, null);
+		assert.equal(state.selectedTopLevelPath, null);
+		assert.deepEqual(state.selectedSegments, []);
+	});
 });
 
 void describe('classification navigation helpers', () => {
@@ -248,5 +264,22 @@ void describe('classification card rendering contract', () => {
 
 		const cards = queryAll(container, (el) => el.tag === 'button' && el.className.includes('classification-card'));
 		assert.deepEqual(cards.map((c) => c.children.find((child) => child.tag === 'strong')?.textContent), ['体系', '收藏']);
+	});
+
+	void it('renders the fixed system tabs and an expanded README disclosure', async () => {
+		const controller = new ClassificationTabController();
+		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
+		anyController.state.selectedFilePath = 'Inbox/一.md';
+
+		const container = new MockElement('div');
+		await controller.render(container as unknown as HTMLElement, mockContext(tree));
+
+		const tabs = queryAll(container, (el) => el.className.includes('classification-system-tabs'));
+		assert.equal(tabs.length, 1);
+		assert.equal(tabs[0]!.children.length, 3);
+		const details = queryAll(container, (el) => el.tag === 'details');
+		assert.equal(details.length, 1);
+		assert.ok(queryAll(container, (el) => el.tag === 'summary').length === 1);
+		assert.ok(queryAll(container, (el) => el.tag === 'button' && el.textContent === 'AI 分析当前分类').length === 1);
 	});
 });

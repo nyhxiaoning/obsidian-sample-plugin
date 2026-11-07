@@ -10,6 +10,7 @@ import type { RuleStore } from '../../rules/rule-store';
 import { zhCN } from '../../i18n/zh-CN';
 
 export interface ClassificationTabState {
+	selectedTopLevelPath: string | null;
 	selectedSegments: string[];
 	selectedFilePath: string | null;
 	preparedFile: { path: string; content: string } | null;
@@ -25,6 +26,7 @@ export interface ClassificationTabState {
 
 export function createClassificationTabState(selectedFilePath: string | null = null): ClassificationTabState {
 	return {
+		selectedTopLevelPath: null,
 		selectedSegments: [],
 		selectedFilePath,
 		preparedFile: null,
@@ -37,6 +39,23 @@ export function createClassificationTabState(selectedFilePath: string | null = n
 		pendingClassification: false,
 		status: '',
 	};
+}
+
+export function selectClassificationTopLevel(state: ClassificationTabState, path: string | null): void {
+	const pathChanged = state.selectedTopLevelPath !== path;
+	state.selectedTopLevelPath = path;
+	state.selectedSegments = path ? [path] : [];
+	if (pathChanged) {
+		state.preparedFile = null;
+		state.preparedSnapshot = null;
+		state.uploadConfirmed = false;
+	}
+	state.recommendation = null;
+	state.recommendedPath = null;
+	state.movePreview = null;
+	state.classificationRequestId += 1;
+	state.pendingClassification = false;
+	state.status = '';
 }
 
 export function selectClassificationPath(state: ClassificationTabState, path: string | null): void {
@@ -54,7 +73,11 @@ export function selectClassificationPath(state: ClassificationTabState, path: st
 }
 
 export function goToParent(state: ClassificationTabState): void {
-	if (state.selectedSegments.length > 0) state.selectedSegments.pop();
+	if (state.selectedSegments.length > 1) state.selectedSegments.pop();
+	else if (state.selectedSegments.length === 1) {
+		state.selectedSegments = [];
+		state.selectedTopLevelPath = null;
+	}
 }
 
 export function beginClassificationRequest(state: ClassificationTabState): number {
@@ -183,10 +206,26 @@ export class ClassificationTabController {
 			this.renderStatus(container, context);
 			return;
 		}
+		this.renderSystemTabs(container, tree, context);
 		this.renderBreadcrumb(container, tree, context);
 		this.renderNodes(container, tree, context);
 		this.renderFilePanel(container, tree, context);
 		this.renderStatus(container, context);
+	}
+
+	private renderSystemTabs(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
+		const tabs = container.createDiv();
+		tabs.className = 'classification-system-tabs';
+		for (const name of zhCN.classification.systemTabs) {
+			const path = context.rootPath ? `${context.rootPath}/${name}` : name;
+			const node = tree.nodes.find((candidate) => candidate.path === path);
+			const tab = button(tabs, name, () => {
+				if (!node) return;
+				selectClassificationTopLevel(this.state, node.path);
+				void this.render(container, context);
+			}, !node);
+			if (this.state.selectedTopLevelPath === path) tab.addClass('is-active');
+		}
 	}
 
 	private adoptActiveFile(app: ClassificationApp): void {
@@ -201,7 +240,7 @@ export class ClassificationTabController {
 		const breadcrumb = container.createDiv();
 		breadcrumb.className = 'classification-breadcrumb';
 		button(breadcrumb, zhCN.classification.root, () => {
-			this.state.selectedSegments = [];
+			selectClassificationTopLevel(this.state, null);
 			void this.render(container, context);
 		});
 		for (const [index, path] of this.state.selectedSegments.entries()) {
@@ -253,27 +292,29 @@ export class ClassificationTabController {
 	}
 
 	private renderRootDescription(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
-		this.renderDescriptionContent(container, tree.rootPath, tree.rootDescription.markdown, tree.rootDescription.warning, context);
+		this.renderDescriptionContent(container, tree.rootPath, tree.rootDescription.title, tree.rootDescription.markdown, tree.rootDescription.warning, context);
 	}
 
 	private renderDescription(container: HTMLElement, node: ClassificationNode, context: ClassificationTabContext): void {
-		this.renderDescriptionContent(container, node.path, node.description.markdown, node.description.warning, context);
+		this.renderDescriptionContent(container, node.path, node.description.title, node.description.markdown, node.description.warning, context);
 	}
 
-	private renderDescriptionContent(container: HTMLElement, path: string, markdown: string, warning: string | null, context: ClassificationTabContext): void {
+	private renderDescriptionContent(container: HTMLElement, path: string, title: string, markdown: string, warning: string | null, context: ClassificationTabContext): void {
 		const detail = container.createEl('section');
 		detail.className = 'classification-description';
-		const pathEl = detail.createEl('code');
-		pathEl.textContent = path || '/';
-		const content = detail.createEl(context.renderMarkdown ? 'div' : 'pre');
+		const disclosure = detail.createEl('details');
+		disclosure.open = true;
+		const summary = disclosure.createEl('summary');
+		summary.textContent = title || zhCN.classification.root;
+		const content = disclosure.createEl(context.renderMarkdown ? 'div' : 'pre');
 		if (context.renderMarkdown) void context.renderMarkdown(markdown || zhCN.classification.noDescription, content);
 		else content.textContent = markdown || zhCN.classification.noDescription;
-		button(detail, zhCN.classification.showInExplorer, () => {
+		button(disclosure, zhCN.classification.showInExplorer, () => {
 			if (context.revealFolder) void context.revealFolder(path);
 			else void context.app.workspace.openLinkText(path, '', false);
 		});
 		if (warning) {
-			const warningEl = detail.createEl('p');
+			const warningEl = disclosure.createEl('p');
 			warningEl.textContent = zhCN.classification.warning(warning);
 		}
 	}
@@ -294,6 +335,7 @@ export class ClassificationTabController {
 		const actions = panel.createDiv();
 		actions.className = 'classification-actions';
 		button(actions, zhCN.classification.preparePreview, () => void this.prepare(context, container), this.state.selectedFilePath === null || this.state.pendingClassification);
+		button(actions, zhCN.classification.analyze, () => void this.analyze(context, container), !canStartClassification(this.state));
 
 		if (this.state.preparedFile && this.state.preparedSnapshot) {
 			const previewTitle = panel.createEl('h4');
@@ -311,7 +353,6 @@ export class ClassificationTabController {
 			label.appendText(` ${zhCN.classification.uploadConfirmation}`);
 			const hint = panel.createEl('p');
 			hint.textContent = zhCN.classification.uploadConfirmationDesc;
-			button(actions, zhCN.classification.analyze, () => void this.analyze(context, container), !canStartClassification(this.state));
 		}
 		if (this.state.recommendation) this.renderRecommendation(panel, tree, context, container);
 	}
@@ -372,7 +413,9 @@ export class ClassificationTabController {
 			if (!isRecommendationCurrent(recommendation, latestTree)) throw new Error(zhCN.classification.stale);
 			this.state.recommendation = recommendation;
 			this.state.recommendedPath = recommendation.destinationPath;
-			this.state.selectedSegments = pathForRecommendation(latestTree, recommendation.destinationPath).slice(0, -1);
+			const recommendationSegments = pathForRecommendation(latestTree, recommendation.destinationPath);
+			this.state.selectedTopLevelPath = recommendationSegments[0] ?? null;
+			this.state.selectedSegments = recommendationSegments.slice(0, -1);
 			this.state.status = '';
 			this.configurationError = false;
 		} catch (error) {
