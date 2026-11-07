@@ -154,7 +154,7 @@ export class InterviewTabController {
 
 		const add = row.createDiv('interview-subtask-add');
 		const input = add.createEl('input', {
-			attr: { type: 'text', 'aria-label': '新建 Todo', placeholder: zhCN.dailyPlan.placeholder },
+			attr: { type: 'text', 'aria-label': '新建 todo', placeholder: zhCN.dailyPlan.placeholder },
 		});
 		input.className = 'interview-subtask-input';
 		const addButton = add.createEl('button', {
