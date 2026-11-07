@@ -216,6 +216,11 @@ export class ClassificationTabController {
 	private renderSystemTabs(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
 		const tabs = container.createDiv();
 		tabs.className = 'classification-system-tabs';
+		const defaultTab = button(tabs, zhCN.classification.defaultTab, () => {
+			selectClassificationTopLevel(this.state, null);
+			void this.render(container, context);
+		});
+		if (this.state.selectedTopLevelPath === null) defaultTab.addClass('is-active');
 		for (const name of zhCN.classification.systemTabs) {
 			const path = context.rootPath ? `${context.rootPath}/${name}` : name;
 			const node = tree.nodes.find((candidate) => candidate.path === path);

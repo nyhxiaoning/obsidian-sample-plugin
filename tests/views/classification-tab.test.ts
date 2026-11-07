@@ -276,7 +276,9 @@ void describe('classification card rendering contract', () => {
 
 		const tabs = queryAll(container, (el) => el.className.includes('classification-system-tabs'));
 		assert.equal(tabs.length, 1);
-		assert.equal(tabs[0]!.children.length, 3);
+		assert.equal(tabs[0]!.children.length, 4);
+		assert.equal(tabs[0]!.children[0]!.textContent, '默认选择');
+		assert.ok(tabs[0]!.children[0]!.className.includes('is-active'));
 		const details = queryAll(container, (el) => el.tag === 'details');
 		assert.equal(details.length, 1);
 		assert.ok(queryAll(container, (el) => el.tag === 'summary').length === 1);

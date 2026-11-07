@@ -38,7 +38,7 @@
 .classification-breadcrumb, .classification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
 .classification-breadcrumb button { color: var(--text-muted); background: transparent; border: 0; padding: 2px 0; cursor: pointer; }
 .classification-breadcrumb button:last-child { color: var(--text-normal); }
-.classification-system-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.classification-system-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
 .classification-system-tabs button { min-width: 0; padding: 8px 6px; white-space: normal; overflow-wrap: anywhere; }
 .classification-system-tabs button.is-active { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--interactive-accent); }
 .classification-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
@@ -54,4 +54,5 @@
 .classification-description pre, .classification-file-panel > pre, .classification-move-preview { max-height: 260px; overflow: auto; white-space: pre-wrap; background: var(--background-secondary); padding: 8px; }
 .classification-description > div { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .classification-card-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .classification-system-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .knowledge-base-header { display: block; } .knowledge-base-tabs button { flex: 1 1 45%; } .classification-system-tabs { grid-template-columns: 1fr; } }

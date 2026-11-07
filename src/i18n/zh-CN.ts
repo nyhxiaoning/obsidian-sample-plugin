@@ -17,6 +17,7 @@ export const zhCN = {
 	classification: {
 		heading: '三级分类导航',
 		desc: '按体系、分类和具体文件夹逐级浏览。AI 只会推荐现有的第三级文件夹。',
+		defaultTab: '默认选择',
 		systemTabs: ['01-个人成长系统', '02-个人第二大脑', '03-价值写作系统'],
 		root: '分类根目录',
 		backToParent: '返回上一级',

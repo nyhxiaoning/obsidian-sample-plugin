@@ -8,11 +8,11 @@ Make the classification tab easier to learn and use by presenting the classifica
 
 ### Fixed first-level tabs
 
-- Show three fixed tabs in this order: `01-个人成长系统`, `02-个人第二大脑`, and `03-价值写作系统`.
-- The initial view does not select any first-level tab. It shows the classification root README so the user can learn the overall system first.
+- Show four fixed tabs in this order: `默认选择`, `01-个人成长系统`, `02-个人第二大脑`, and `03-价值写作系统`.
+- The initial view selects `默认选择` and shows the classification root README so the user can learn the overall system first.
 - Selecting a first-level tab shows that folder's README and only its direct child folders. The selected tab remains active while drilling down through the breadcrumb.
-- Selecting the root breadcrumb returns to the root README and clears the first-level tab selection.
-- If a configured first-level folder is absent, keep its tab visible but disabled and select no replacement automatically.
+- Selecting `默认选择` or the root breadcrumb returns to the root README and clears the first-level folder selection.
+- If a configured first-level folder is absent, keep its tab visible but disabled; `默认选择` remains available.
 
 ### README guidance
 
@@ -46,7 +46,7 @@ Modify the classification tab state/rendering helpers, classification CSS, local
 
 ## Acceptance criteria
 
-- On first open, no first-level tab is active and the root README is visible and expanded.
+- On first open, `默认选择` is active and the root README is visible and expanded.
 - Clicking each first-level tab shows that folder's README and only its direct children.
 - The README disclosure can be collapsed and expanded; collapsed state hides the body while retaining the title.
 - The breadcrumb returns to the root and to any ancestor without showing unrelated siblings or descendants.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make classification navigation start with the root README, provide three explicit first-level system tabs, support collapsible README guidance, and expose a clear `AI 分析当前分类` action for the selected file.
+**Goal:** Make classification navigation start with the root README, provide a default entry plus three explicit first-level system tabs, support collapsible README guidance, and expose a clear `AI 分析当前分类` action for the selected file.
 
 **Architecture:** Keep `ClassificationTabController` as the owner of browsing and AI state. Add a nullable first-level selection separate from the existing drill-down segments, render fixed tabs from the classification tree, and reuse the existing tree service's README fallback. Render guidance as a native disclosure section and preserve the current AI upload confirmation, stale-response protection, move preview, and confirmation flow.
 
@@ -10,8 +10,8 @@
 
 ## Global Constraints
 
-- The initial view has no active first-level tab and shows the root README expanded.
-- Fixed tabs are `01-个人成长系统`, `02-个人第二大脑`, and `03-价值写作系统` in that order.
+- The initial view activates `默认选择` and shows the root README expanded.
+- Fixed tabs are `默认选择`, `01-个人成长系统`, `02-个人第二大脑`, and `03-价值写作系统` in that order.
 - A selected first-level tab shows its README and only direct child folders.
 - README guidance is expanded by default and can be collapsed to title-only display.
 - AI requests still require prepare-preview and explicit upload confirmation.
@@ -70,7 +70,7 @@ The helper sets `selectedTopLevelPath`, clears `selectedSegments`, `recommendati
 
 - [ ] **Step 4: Render fixed tabs and root breadcrumb behavior**
 
-Add a tab row before the breadcrumb. Use the exact three labels from localized copy. Resolve each label against `tree.nodes`; disable the button when absent. The root breadcrumb calls `selectClassificationTopLevel(state, null)` and rerenders. A first-level tab calls the helper with the matching node path and rerenders. Keep breadcrumb segments relative to the selected top-level node so root navigation and parent navigation remain deterministic.
+Add a tab row before the breadcrumb. Render `默认选择` first; it calls `selectClassificationTopLevel(state, null)` and rerenders as the active root view. Render the three exact system labels from localized copy, resolve each label against `tree.nodes`, and disable a system button when absent. A system tab calls the helper with the matching node path and rerenders. Keep breadcrumb segments relative to the selected top-level node so root navigation and parent navigation remain deterministic.
 
 - [ ] **Step 5: Render README guidance as native disclosure**
 
@@ -114,14 +114,14 @@ Extend the existing fixture assertions to require the `classification-descriptio
 Add styles for the tab row and disclosure, preserving theme variables:
 
 ```css
-.classification-system-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.classification-system-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
 .classification-system-tabs button { min-width: 0; padding: 8px 6px; white-space: normal; }
 .classification-system-tabs button.is-active { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--interactive-accent); }
 .classification-description details > summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .classification-description details[open] > summary { margin-bottom: 8px; }
 ```
 
-Retain the existing card minimum width, two-line summary clamp, wrapping rules, and 520px one-column breakpoint. Add a narrow breakpoint that allows the three tab labels to wrap without overflow.
+Retain the existing card minimum width, two-line summary clamp, wrapping rules, and 520px one-column breakpoint. Add narrow breakpoints that show four tabs in two columns and then one column without overflow.
 
 - [ ] **Step 3: Run focused tests and full static checks**
 
