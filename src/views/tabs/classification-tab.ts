@@ -167,6 +167,14 @@ export function getClassificationChildNodes(tree: ClassificationTree, segments: 
 	return selected?.children ?? [];
 }
 
+export function getClassificationNavigationRoot(configuredRootPath: string, availableTopLevelPaths: readonly string[]): string {
+	const configuredName = configuredRootPath.split('/').at(-1) ?? configuredRootPath;
+	if (!zhCN.classification.systemTabs.some((name) => name === configuredName)) return configuredRootPath;
+	const parentPath = configuredRootPath.slice(0, Math.max(0, configuredRootPath.lastIndexOf('/')));
+	const hasAllSystems = zhCN.classification.systemTabs.every((name) => availableTopLevelPaths.includes([parentPath, name].filter(Boolean).join('/')));
+	return hasAllSystems ? parentPath : configuredRootPath;
+}
+
 function pathForRecommendation(tree: ClassificationTree, destinationPath: string): string[] {
 	const result: string[] = [];
 	let node = findNode(tree.nodes, destinationPath);
@@ -200,22 +208,36 @@ export class ClassificationTabController {
 		const intro = container.createEl('p');
 		intro.textContent = zhCN.classification.desc;
 
+		const renderContext = await this.resolveNavigationContext(context);
 		let tree: ClassificationTree;
 		try {
-			tree = await context.classificationTreeService.getTree(context.rootPath);
+			tree = await renderContext.classificationTreeService.getTree(renderContext.rootPath);
 		} catch (error) {
 			this.state.status = error instanceof Error ? error.message : String(error);
 			this.renderStatus(container, context);
 			return;
 		}
-		this.renderSystemTabs(container, tree, context);
-		this.renderBreadcrumb(container, tree, context);
+		this.renderSystemTabs(container, tree, renderContext);
+		this.renderBreadcrumb(container, tree, renderContext);
 		const defaultDescription = this.state.selectedTopLevelPath === null
-			? await this.loadDefaultDescription(context)
+			? await this.loadDefaultDescription(renderContext)
 			: null;
-		this.renderNodes(container, tree, context, defaultDescription ?? undefined);
-		this.renderFilePanel(container, tree, context);
-		this.renderStatus(container, context);
+		this.renderNodes(container, tree, renderContext, defaultDescription ?? undefined);
+		this.renderFilePanel(container, tree, renderContext);
+		this.renderStatus(container, renderContext);
+	}
+
+	private async resolveNavigationContext(context: ClassificationTabContext): Promise<ClassificationTabContext> {
+		const configuredName = context.rootPath.split('/').at(-1) ?? context.rootPath;
+		if (!zhCN.classification.systemTabs.some((name) => name === configuredName)) return context;
+		const parentPath = context.rootPath.slice(0, Math.max(0, context.rootPath.lastIndexOf('/')));
+		try {
+			const parentTree = await context.classificationTreeService.getTree(parentPath);
+			const rootPath = getClassificationNavigationRoot(context.rootPath, parentTree.nodes.map((node) => node.path));
+			return rootPath === context.rootPath ? context : { ...context, rootPath };
+		} catch {
+			return context;
+		}
 	}
 
 	private async loadDefaultDescription(context: ClassificationTabContext): Promise<FolderDescription | null> {

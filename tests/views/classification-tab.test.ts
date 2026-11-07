@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, goToParent, selectClassificationPath, selectClassificationTopLevel, ClassificationTabController } from '../../src/views/tabs/classification-tab';
+import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, getClassificationNavigationRoot, goToParent, selectClassificationPath, selectClassificationTopLevel, ClassificationTabController } from '../../src/views/tabs/classification-tab';
 import type { ClassificationNode, ClassificationTree, FolderDescription } from '../../src/classification/types';
 import type { ClassificationTabContext } from '../../src/views/tabs/classification-tab';
 
@@ -190,6 +190,14 @@ void describe('classification navigation helpers', () => {
 		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系', 'kb/收藏']);
 	});
 
+	void it('uses the common parent when the configured root is one of the systems', () => {
+		assert.equal(
+			getClassificationNavigationRoot('kb/01-个人成长系统', ['kb/01-个人成长系统', 'kb/02-个人第二大脑', 'kb/03-价值写作系统']),
+			'kb',
+		);
+		assert.equal(getClassificationNavigationRoot('kb', ['kb/其他']), 'kb');
+	});
+
 	void it('returns only the selected node direct children at each level', () => {
 		const state = createClassificationTabState('Inbox/一.md');
 		state.selectedSegments = ['kb/体系'];
@@ -299,5 +307,34 @@ void describe('classification card rendering contract', () => {
 		const details = queryAll(container, (el) => el.tag === 'details')[0]!;
 		assert.equal(details.children.find((child) => child.tag === 'summary')?.textContent, '最新总说明');
 		assert.equal(details.children.find((child) => child.tag === 'pre')?.textContent, '# 最新总说明\n\n这是默认入口。');
+	});
+
+	void it('keeps system tabs enabled when the configured root is one system folder', async () => {
+		const names = ['01-个人成长系统', '02-个人第二大脑', '03-价值写作系统'];
+		const systemTree: ClassificationTree = {
+			...tree,
+			nodes: names.map((name) => ({
+				name,
+				path: `kb/${name}`,
+				depth: 1 as const,
+				description: { title: name, summary: name, markdown: `# ${name}`, sourcePath: null, warning: null },
+				children: [],
+			})),
+		};
+		const controller = new ClassificationTabController();
+		(controller as unknown as { state: ReturnType<typeof createClassificationTabState> }).state.selectedFilePath = 'Inbox/一.md';
+		const context = mockContext(systemTree);
+		context.rootPath = 'kb/01-个人成长系统';
+		const requestedRoots: string[] = [];
+		context.classificationTreeService = { getTree: async (rootPath: string) => {
+			requestedRoots.push(rootPath);
+			return systemTree;
+		} } as unknown as ClassificationTabContext['classificationTreeService'];
+		const container = new MockElement('div');
+		await controller.render(container as unknown as HTMLElement, context);
+
+		const tabs = queryAll(container, (el) => el.className.includes('classification-system-tabs'))[0]!;
+		assert.equal(tabs.children.filter((child) => child.disabled).length, 0);
+		assert.ok(requestedRoots.includes('kb'));
 	});
 });
