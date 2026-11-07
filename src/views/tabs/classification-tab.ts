@@ -53,6 +53,10 @@ export function selectClassificationPath(state: ClassificationTabState, path: st
 	state.pendingClassification = false;
 }
 
+export function goToParent(state: ClassificationTabState): void {
+	if (state.selectedSegments.length > 0) state.selectedSegments.pop();
+}
+
 export function beginClassificationRequest(state: ClassificationTabState): number {
 	state.classificationRequestId += 1;
 	state.pendingClassification = true;
@@ -132,7 +136,7 @@ function findNode(nodes: readonly ClassificationNode[], path: string): Classific
 	return null;
 }
 
-function nodesAtSelection(tree: ClassificationTree, segments: readonly string[]): ClassificationNode[] {
+export function getClassificationChildNodes(tree: ClassificationTree, segments: readonly string[]): ClassificationNode[] {
 	if (segments.length === 0) return tree.nodes;
 	const selected = findNode(tree.nodes, segments.at(-1) ?? '');
 	return selected?.children ?? [];
@@ -210,6 +214,12 @@ export class ClassificationTabController {
 				void this.render(container, context);
 			});
 		}
+		if (this.state.selectedSegments.length > 0) {
+			button(breadcrumb, zhCN.classification.backToParent, () => {
+				goToParent(this.state);
+				void this.render(container, context);
+			});
+		}
 	}
 
 	private renderNodes(container: HTMLElement, tree: ClassificationTree, context: ClassificationTabContext): void {
@@ -217,17 +227,19 @@ export class ClassificationTabController {
 		if (selected) this.renderDescription(container, selected, context);
 		else this.renderRootDescription(container, tree, context);
 
-		const nodes = nodesAtSelection(tree, this.state.selectedSegments);
+		const nodes = getClassificationChildNodes(tree, this.state.selectedSegments);
 		const grid = container.createDiv();
 		grid.className = 'classification-card-grid';
 		for (const node of nodes) {
 			const card = grid.createEl('button');
 			card.type = 'button';
 			card.className = 'classification-card';
+			if (node.path === this.state.selectedSegments.at(-1)) card.addClass('is-current');
 			if (node.path === this.state.recommendedPath) card.addClass('is-selected', 'is-recommended');
 			const title = card.createEl('strong');
 			title.textContent = node.name;
 			const summary = card.createSpan();
+			summary.className = 'classification-card-summary';
 			summary.textContent = node.description.summary;
 			card.addEventListener('click', () => {
 				this.state.selectedSegments = [...this.state.selectedSegments, node.path];

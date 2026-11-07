@@ -18,6 +18,7 @@ export const zhCN = {
 		heading: '三级分类导航',
 		desc: '按体系、分类和具体文件夹逐级浏览。AI 只会推荐现有的第三级文件夹。',
 		root: '分类根目录',
+		backToParent: '返回上一级',
 		noDescription: '暂无说明',
 		noDestinations: '当前目录没有可用于 AI 推荐的第三级文件夹。',
 		showInExplorer: '在文件管理器中显示',

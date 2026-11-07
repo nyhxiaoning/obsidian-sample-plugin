@@ -1,6 +1,100 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, selectClassificationPath } from '../../src/views/tabs/classification-tab';
+import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, goToParent, selectClassificationPath, ClassificationTabController } from '../../src/views/tabs/classification-tab';
+import type { ClassificationNode, ClassificationTree, FolderDescription } from '../../src/classification/types';
+import type { ClassificationTabContext } from '../../src/views/tabs/classification-tab';
+
+function createClassificationTree(): ClassificationTree {
+	const description = (summary: string, markdown: string): FolderDescription => ({ title: summary, summary, markdown, sourcePath: null, warning: null });
+	const node = (name: string, path: string, depth: 1 | 2 | 3, summary: string, children: ClassificationNode[] = []): ClassificationNode => ({
+		name, path, depth, description: description(summary, `# ${name}\n${summary}`), children,
+	});
+	return {
+		rootPath: 'kb',
+		rootDescription: description('分类指南', '# 分类指南\n根目录。'),
+		revision: 'r1',
+		nodes: [
+			node('体系', 'kb/体系', 1, '主分类体系', [
+				node('资产', 'kb/体系/资产', 2, '资产分类', [
+					node('技术', 'kb/体系/资产/技术', 3, '技术知识。'),
+					node('方法', 'kb/体系/资产/方法', 3, '方法论文。'),
+				]),
+				node('实践', 'kb/体系/实践', 2, '实践记录', [
+					node('日常', 'kb/体系/实践/日常', 3, '日常记录。'),
+				]),
+			]),
+			node('收藏', 'kb/收藏', 1, '收藏夹', [
+				node('笔记', 'kb/收藏/笔记', 2, '收藏笔记', []),
+			]),
+		],
+		destinations: [
+			{ path: 'kb/体系/资产/技术', name: '技术', description: '技术知识。' },
+			{ path: 'kb/体系/资产/方法', name: '方法', description: '方法论文。' },
+			{ path: 'kb/体系/实践/日常', name: '日常', description: '日常记录。' },
+			{ path: 'kb/收藏/笔记', name: '笔记', description: '收藏笔记' },
+		],
+	};
+}
+
+function mockContext(tree: ClassificationTree): ClassificationTabContext {
+	return {
+		app: { vault: {}, workspace: {} } as unknown as ClassificationTabContext['app'],
+		plugin: { manifest: { id: 'test' } },
+		rootPath: 'kb',
+		classificationTreeService: { getTree: async () => tree } as unknown as ClassificationTabContext['classificationTreeService'],
+		ruleStore: {} as unknown as ClassificationTabContext['ruleStore'],
+		aiClient: {} as unknown as ClassificationTabContext['aiClient'],
+		changeApplier: {} as unknown as ClassificationTabContext['changeApplier'],
+	};
+}
+
+/** Minimal DOM shim: enough of the Obsidian HTMLElement surface to render the
+ *  stateful controller in Node without pulling in a DOM dependency. */
+class MockElement {
+	readonly children: MockElement[] = [];
+	className = '';
+	textContent = '';
+	type = '';
+	disabled = false;
+	checked = false;
+	constructor(readonly tag: string) {}
+	readonly classList = {
+		add: (...names: string[]) => {
+			const tokens = this.className.split(/\s+/).filter(Boolean);
+			for (const name of names) if (!tokens.includes(name)) tokens.push(name);
+			this.className = tokens.join(' ');
+		},
+	};
+	createEl(tag: string): MockElement {
+		const el = new MockElement(tag);
+		this.children.push(el);
+		return el;
+	}
+	createDiv(): MockElement {
+		const el = new MockElement('div');
+		this.children.push(el);
+		return el;
+	}
+	createSpan(): MockElement {
+		const el = new MockElement('span');
+		this.children.push(el);
+		return el;
+	}
+	addClass(...names: string[]) { this.classList.add(...names); }
+	replaceChildren() { this.children.length = 0; }
+	appendText(text: string) { this.textContent += text; }
+	addEventListener() {}
+}
+
+function queryAll(root: MockElement, predicate: (el: MockElement) => boolean): MockElement[] {
+	const results: MockElement[] = [];
+	const walk = (el: MockElement) => {
+		if (predicate(el)) results.push(el);
+		for (const child of el.children) walk(child);
+	};
+	walk(root);
+	return results;
+}
 
 void describe('classification tab state', () => {
 	void it('requires a prepared preview and explicit upload confirmation', () => {
@@ -69,5 +163,90 @@ void describe('classification tab state', () => {
 		start();
 		start();
 		assert.equal(providerCalls, 1);
+	});
+});
+
+void describe('classification navigation helpers', () => {
+	const tree = createClassificationTree();
+
+	void it('returns root nodes when no level is selected', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系', 'kb/收藏']);
+	});
+
+	void it('returns only the selected node direct children at each level', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		state.selectedSegments = ['kb/体系'];
+		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系/资产', 'kb/体系/实践']);
+		state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
+		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系/资产/技术', 'kb/体系/资产/方法']);
+		state.selectedSegments = ['kb/收藏'];
+		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/收藏/笔记']);
+	});
+
+	void it('pops exactly one selected segment while preserving the file and AI snapshot', () => {
+		const state = createClassificationTabState('Inbox/一.md');
+		state.selectedSegments = ['kb/体系', 'kb/体系/资产', 'kb/体系/资产/技术'];
+		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
+		const snapshot = { tree, activeRules: null };
+		state.preparedSnapshot = snapshot;
+
+		goToParent(state);
+		assert.deepEqual(state.selectedSegments, ['kb/体系', 'kb/体系/资产']);
+		assert.equal(state.selectedFilePath, 'Inbox/一.md');
+		assert.equal(state.preparedFile?.path, 'Inbox/一.md');
+		assert.equal(state.preparedSnapshot, snapshot);
+
+		goToParent(state);
+		assert.deepEqual(state.selectedSegments, ['kb/体系']);
+
+		// idempotent at the root: nothing left to pop
+		state.selectedSegments = [];
+		goToParent(state);
+		assert.deepEqual(state.selectedSegments, []);
+	});
+});
+
+void describe('classification card rendering contract', () => {
+	const tree = createClassificationTree();
+
+	void it('renders only direct children with a clamped summary hook and independent recommendation highlight', async () => {
+		const controller = new ClassificationTabController();
+		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
+		anyController.state.selectedFilePath = 'Inbox/一.md';
+		anyController.state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
+		anyController.state.recommendedPath = 'kb/体系/资产/技术';
+
+		const container = new MockElement('div');
+		await controller.render(container as unknown as HTMLElement, mockContext(tree));
+
+		// Only the two direct children of the selected folder are rendered as cards.
+		const cards = queryAll(container, (el) => el.tag === 'button' && el.className.includes('classification-card'));
+		const tech = tree.nodes[0]!.children[0]!.children[0]!;
+		const method = tree.nodes[0]!.children[0]!.children[1]!;
+		assert.deepEqual(cards.map((c) => c.children.find((child) => child.tag === 'strong')?.textContent), [tech.name, method.name]);
+
+		// Every card summary carries the public two-line clamp hook and mirrors its node summary.
+		const summaries = queryAll(container, (el) => el.tag === 'span' && el.className.includes('classification-card-summary'));
+		assert.equal(summaries.length, cards.length);
+		assert.equal(cards[0]!.children.find((child) => child.tag === 'span' && child.className.includes('classification-card-summary'))?.textContent, tech.description.summary);
+		assert.equal(cards[1]!.children.find((child) => child.tag === 'span' && child.className.includes('classification-card-summary'))?.textContent, method.description.summary);
+
+		// Recommendation highlight stays independent from the current selection.
+		const recommended = cards.find((c) => c.className.includes('is-recommended'));
+		assert.ok(recommended, 'the AI-recommended card keeps its highlight');
+		assert.equal(cards.filter((c) => c.className.includes('is-current')).length, 0);
+	});
+
+	void it('renders root children at the top level and keeps the breadcrumb reachable', async () => {
+		const controller = new ClassificationTabController();
+		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
+		anyController.state.selectedFilePath = 'Inbox/一.md';
+
+		const container = new MockElement('div');
+		await controller.render(container as unknown as HTMLElement, mockContext(tree));
+
+		const cards = queryAll(container, (el) => el.tag === 'button' && el.className.includes('classification-card'));
+		assert.deepEqual(cards.map((c) => c.children.find((child) => child.tag === 'strong')?.textContent), ['体系', '收藏']);
 	});
 });
