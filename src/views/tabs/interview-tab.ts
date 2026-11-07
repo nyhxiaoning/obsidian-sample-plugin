@@ -1,7 +1,9 @@
 import { zhCN } from '../../i18n/zh-CN';
 import {
+	addInterviewSubtask,
 	createDefaultInterviewPlan,
 	getInterviewCountdown,
+	removeInterviewSubtask,
 	toggleInterviewModule,
 	toggleInterviewSubtask,
 	updateInterviewModule,
@@ -27,6 +29,7 @@ export class InterviewTabController {
 	private state: InterviewPlanState | undefined;
 	private save: ((state: InterviewPlanState) => void) | undefined;
 	private refreshInterval: number | ReturnType<typeof setInterval> | undefined;
+	private subtaskSequence = 0;
 
 	render(
 		container: HTMLElement,
@@ -136,8 +139,39 @@ export class InterviewTabController {
 				});
 				const label = subtaskRow.createSpan({ text: subtask.text });
 				label.className = 'interview-subtask-label';
+				const remove = subtaskRow.createEl('button', {
+					text: zhCN.dailyPlan.remove,
+					attr: { type: 'button', 'aria-label': `${zhCN.dailyPlan.remove} ${subtask.text}` },
+				});
+				remove.className = 'interview-subtask-delete-button';
+				remove.addEventListener('click', () => {
+					const state = this.state;
+					if (!state) return;
+					this.commit(removeInterviewSubtask(state, module.id, subtask.id));
+				});
 			}
 		}
+
+		const add = row.createDiv('interview-subtask-add');
+		const input = add.createEl('input', {
+			attr: { type: 'text', 'aria-label': '新建 Todo', placeholder: zhCN.dailyPlan.placeholder },
+		});
+		input.className = 'interview-subtask-input';
+		const addButton = add.createEl('button', {
+			text: `${zhCN.dailyPlan.add} Todo`,
+			attr: { type: 'button' },
+		});
+		addButton.className = 'interview-subtask-add-button';
+		addButton.addEventListener('click', () => {
+			const state = this.state;
+			if (!state || input.value.trim() === '') return;
+			this.commit(addInterviewSubtask(state, module.id, input.value, this.createSubtaskId(module.id)));
+		});
+	}
+
+	private createSubtaskId(moduleId: string): string {
+		this.subtaskSequence += 1;
+		return `interview-${moduleId}-${Date.now()}-${this.subtaskSequence}`;
 	}
 
 	private renderDateInput(

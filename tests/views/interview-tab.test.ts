@@ -79,13 +79,16 @@ function addDays(date: Date, days: number): Date {
 }
 
 void describe('interview tab rendering', () => {
-	void it('renders six modules and four first-module subtasks', () => {
+	void it('renders six modules, six add controls, and four first-module subtasks', () => {
 		const controller = new InterviewTabController();
 		const container = new MockElement('div');
 		controller.render(container as unknown as HTMLElement, createDefaultInterviewPlan(), () => {});
 
 		assert.equal(queryAll(container, (element) => element.className === 'interview-module-row').length, 6);
 		assert.equal(queryAll(container, (element) => element.className === 'interview-subtask').length, 4);
+		assert.equal(queryAll(container, (element) => element.className === 'interview-subtask-input').length, 6);
+		assert.equal(queryAll(container, (element) => element.className === 'interview-subtask-add-button').length, 6);
+		assert.equal(queryAll(container, (element) => element.className === 'interview-subtask-delete-button').length, 4);
 		assert.equal(queryAll(container, (element) => element.textContent === '重置默认安排').length, 1);
 		controller.destroy();
 	});
@@ -126,6 +129,62 @@ void describe('interview tab rendering', () => {
 		title.value = '新的基础知识计划';
 		title.emit('change');
 		assert.equal(saved.at(-1)?.modules[0]?.title, '新的基础知识计划');
+		controller.destroy();
+	});
+
+	void it('adds, completes, and deletes a Todo in another module', () => {
+		const controller = new InterviewTabController();
+		const container = new MockElement('div');
+		const saved: ReturnType<typeof createDefaultInterviewPlan>[] = [];
+		controller.render(container as unknown as HTMLElement, createDefaultInterviewPlan(), (state) => saved.push(state));
+
+		const moduleRows = queryAll(container, (element) => element.className === 'interview-module-row');
+		const secondModule = moduleRows[1];
+		assert.ok(secondModule);
+		const addInput = queryAll(secondModule, (element) => element.className === 'interview-subtask-input')[0];
+		const addButton = queryAll(secondModule, (element) => element.className === 'interview-subtask-add-button')[0];
+		assert.ok(addInput);
+		assert.ok(addButton);
+		addInput.value = '系统设计题';
+		addButton.emit('click');
+		assert.equal(saved.at(-1)?.modules[1]?.subtasks.length, 1);
+		assert.equal(saved.at(-1)?.modules[1]?.subtasks[0]?.text, '系统设计题');
+
+		const renderedSecondModule = queryAll(container, (element) => element.className === 'interview-module-row')[1];
+		assert.ok(renderedSecondModule);
+		const checkbox = queryAll(renderedSecondModule, (element) => element.className === 'interview-subtask-checkbox')[0];
+		assert.ok(checkbox);
+		checkbox.checked = true;
+		checkbox.emit('change');
+		assert.equal(saved.at(-1)?.modules[1]?.subtasks[0]?.completed, true);
+
+		const updatedSecondModule = queryAll(container, (element) => element.className === 'interview-module-row')[1];
+		assert.ok(updatedSecondModule);
+		const deleteButton = queryAll(updatedSecondModule, (element) => element.className === 'interview-subtask-delete-button')[0];
+		assert.ok(deleteButton);
+		deleteButton.emit('click');
+		assert.equal(saved.at(-1)?.modules[1]?.subtasks.length, 0);
+		assert.equal(saved.at(-1)?.modules[0]?.subtasks.length, 4);
+		controller.destroy();
+	});
+
+	void it('does not save a blank Todo', () => {
+		const controller = new InterviewTabController();
+		const container = new MockElement('div');
+		const saved: ReturnType<typeof createDefaultInterviewPlan>[] = [];
+		controller.render(container as unknown as HTMLElement, createDefaultInterviewPlan(), (state) => saved.push(state));
+
+		const firstModule = queryAll(container, (element) => element.className === 'interview-module-row')[0];
+		assert.ok(firstModule);
+		const addInput = queryAll(firstModule, (element) => element.className === 'interview-subtask-input')[0];
+		const addButton = queryAll(firstModule, (element) => element.className === 'interview-subtask-add-button')[0];
+		assert.ok(addInput);
+		assert.ok(addButton);
+		addInput.value = '   ';
+		addButton.emit('click');
+
+		assert.equal(saved.length, 0);
+		assert.equal(queryAll(firstModule, (element) => element.className === 'interview-subtask').length, 4);
 		controller.destroy();
 	});
 
