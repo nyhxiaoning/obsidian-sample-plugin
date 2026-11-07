@@ -3,10 +3,11 @@ import type KnowledgeBasePlugin from '../main';
 import { ClassificationTreeService, shouldInvalidateClassificationTree } from '../classification/classification-tree-service';
 import { ClassificationTabController } from './tabs/classification-tab';
 import { DailyPlanTabController } from './tabs/daily-plan-tab';
+import { InterviewTabController } from './tabs/interview-tab';
 import { zhCN } from '../i18n/zh-CN';
 
 export const VIEW_TYPE_KNOWLEDGE_BASE = 'knowledge-base-assistant-view';
-export type KnowledgeBaseTab = 'classification' | 'daily-plan';
+export type KnowledgeBaseTab = 'classification' | 'daily-plan' | 'interview';
 
 export interface KnowledgeBaseViewServices {
 	plugin: KnowledgeBasePlugin;
@@ -17,6 +18,7 @@ export class KnowledgeBaseView extends ItemView {
 	private activeTab: KnowledgeBaseTab = 'classification';
 	private readonly classificationTab = new ClassificationTabController();
 	private readonly dailyPlanTab = new DailyPlanTabController();
+	private readonly interviewTab = new InterviewTabController();
 
 	constructor(leaf: WorkspaceLeaf, private readonly services: KnowledgeBaseViewServices) {
 		super(leaf);
@@ -36,6 +38,7 @@ export class KnowledgeBaseView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.interviewTab.destroy();
 		this.contentEl.empty();
 	}
 
@@ -55,6 +58,7 @@ export class KnowledgeBaseView extends ItemView {
 		const tabLabels: Array<[KnowledgeBaseTab, string]> = [
 			['classification', zhCN.tabs.classification],
 			['daily-plan', zhCN.tabs.dailyPlan],
+			['interview', zhCN.tabs.interview],
 		];
 		for (const [tab, label] of tabLabels) {
 			const button = tabs.createEl('button', { text: label });
@@ -75,6 +79,12 @@ export class KnowledgeBaseView extends ItemView {
 			});
 		}
 		if (this.activeTab === 'daily-plan') this.dailyPlanTab.render(body);
+		if (this.activeTab === 'interview') {
+			this.interviewTab.render(body, this.services.plugin.settings.interviewPlan, (state) => {
+				this.services.plugin.settings.interviewPlan = state;
+				void this.services.plugin.saveSettings();
+			});
+		}
 	}
 
 	private handleClassificationVaultChange(...paths: string[]): void {
