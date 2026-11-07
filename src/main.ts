@@ -28,14 +28,6 @@ export default class KnowledgeBasePlugin extends Plugin {
 		this.addSettingTab(new KnowledgeBaseSettingTab(this.app, this));
 		this.registerView(VIEW_TYPE_KNOWLEDGE_BASE, (leaf) => new KnowledgeBaseView(leaf, this.createViewServices()));
 		this.registerView(VIEW_TYPE_DAILY_TODO, (leaf) => new DailyTodoView(leaf, this.createDailyTodoServices()));
-		this.addRibbonIcon('book-open', zhCN.plugin.ribbon, () => {
-			void this.activateView();
-		});
-		this.addCommand({
-			id: 'open-knowledge-base-assistant',
-			name: zhCN.plugin.command,
-			callback: () => void this.activateView(),
-		});
 		this.addRibbonIcon('calendar-check', zhCN.plugin.dailyTodoRibbon, () => {
 			void this.activateDailyTodoView();
 		});
@@ -202,13 +194,6 @@ export default class KnowledgeBasePlugin extends Plugin {
 		const provider = this.settings.localCliProviders[kind];
 		provider.status = 'failed';
 		provider.error = sanitizeProviderError(error);
-	}
-
-	private async activateView() {
-		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_KNOWLEDGE_BASE)[0];
-		const leaf = existing ?? this.app.workspace.getRightLeaf(false);
-		if (!leaf) return;
-		await leaf.setViewState({ type: VIEW_TYPE_KNOWLEDGE_BASE, active: true });
 	}
 
 	async activateDailyTodoView(): Promise<void> {
