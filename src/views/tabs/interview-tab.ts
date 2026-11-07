@@ -26,7 +26,7 @@ export class InterviewTabController {
 	private container: HTMLElement | undefined;
 	private state: InterviewPlanState | undefined;
 	private save: ((state: InterviewPlanState) => void) | undefined;
-	private refreshInterval: ReturnType<typeof setInterval> | undefined;
+	private refreshInterval: number | ReturnType<typeof setInterval> | undefined;
 
 	render(
 		container: HTMLElement,
@@ -38,7 +38,7 @@ export class InterviewTabController {
 		this.state = state;
 		this.save = save;
 		this.renderContent();
-		this.refreshInterval = setInterval(() => this.renderContent(), REFRESH_INTERVAL_MS);
+		this.refreshInterval = setRefreshInterval(() => this.renderContent(), REFRESH_INTERVAL_MS);
 	}
 
 	destroy(): void {
@@ -50,7 +50,7 @@ export class InterviewTabController {
 
 	private clearRefreshInterval(): void {
 		if (this.refreshInterval === undefined) return;
-		clearInterval(this.refreshInterval);
+		clearRefreshInterval(this.refreshInterval);
 		this.refreshInterval = undefined;
 	}
 
@@ -181,4 +181,13 @@ export class InterviewTabController {
 		if (countdown.kind === 'due-today') return zhCN.interview.dueToday;
 		return zhCN.interview.overdue(countdown.days);
 	}
+}
+
+function setRefreshInterval(callback: () => void, delay: number): number | ReturnType<typeof setInterval> {
+	return typeof window === 'undefined' ? setInterval(callback, delay) : window.setInterval(callback, delay);
+}
+
+function clearRefreshInterval(interval: number | ReturnType<typeof setInterval>): void {
+	if (typeof window === 'undefined') clearInterval(interval);
+	else window.clearInterval(interval);
 }
