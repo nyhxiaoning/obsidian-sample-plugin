@@ -12,7 +12,6 @@ import { renderRulesTab } from './tabs/rules-tab';
 import { renderAiOrganizeTab } from './tabs/ai-organize-tab';
 import { renderDailyBackfillTab } from './tabs/daily-backfill-tab';
 import { ClassificationTabController } from './tabs/classification-tab';
-import { MarkdownFilePicker } from './tabs/markdown-file-picker';
 import { zhCN } from '../i18n/zh-CN';
 
 export const VIEW_TYPE_KNOWLEDGE_BASE = 'knowledge-base-assistant-view';
@@ -89,10 +88,6 @@ export class KnowledgeBaseView extends ItemView {
 				plugin: this.services.plugin,
 				rootPath: context.rootPath,
 				classificationTreeService: this.services.classificationTreeService,
-				ruleStore: this.services.ruleStore,
-				aiClient: this.services.aiClient,
-				changeApplier: this.services.changeApplier,
-				chooseMarkdownFile: (onChoose) => new MarkdownFilePicker(this.app, (file) => onChoose(file.path)).open(),
 				revealFolder: async (path) => this.revealFolder(path),
 				renderMarkdown: (markdown, container) => MarkdownRenderer.render(this.app, markdown, container, '', this),
 			});

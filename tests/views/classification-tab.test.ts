@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { beginClassificationRequest, canAnalyzeClassification, canApplyClassificationResponse, canStartClassification, createClassificationTabState, getClassificationChildNodes, getClassificationNavigationRoot, goToParent, selectClassificationPath, selectClassificationTopLevel, ClassificationTabController } from '../../src/views/tabs/classification-tab';
+import { createClassificationTabState, getClassificationChildNodes, getClassificationNavigationRoot, goToParent, selectClassificationTopLevel, ClassificationTabController } from '../../src/views/tabs/classification-tab';
 import type { ClassificationNode, ClassificationTree, FolderDescription } from '../../src/classification/types';
 import type { ClassificationTabContext } from '../../src/views/tabs/classification-tab';
 
@@ -42,9 +42,6 @@ function mockContext(tree: ClassificationTree): ClassificationTabContext {
 		plugin: { manifest: { id: 'test' } },
 		rootPath: 'kb',
 		classificationTreeService: { getTree: async () => tree } as unknown as ClassificationTabContext['classificationTreeService'],
-		ruleStore: {} as unknown as ClassificationTabContext['ruleStore'],
-		aiClient: {} as unknown as ClassificationTabContext['aiClient'],
-		changeApplier: {} as unknown as ClassificationTabContext['changeApplier'],
 	};
 }
 
@@ -97,82 +94,13 @@ function queryAll(root: MockElement, predicate: (el: MockElement) => boolean): M
 }
 
 void describe('classification tab state', () => {
-	void it('requires a prepared preview and explicit upload confirmation', () => {
-		const state = createClassificationTabState('Inbox/完成.md');
-		assert.equal(canAnalyzeClassification(state), false);
-		state.preparedFile = { path: 'Inbox/完成.md', content: '# 完成' };
-		assert.equal(canAnalyzeClassification(state), false);
-		state.preparedSnapshot = {
-			tree: {
-				rootPath: 'kb',
-				rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null },
-				revision: 'r1', nodes: [], destinations: [],
-			},
-			activeRules: null,
-		};
-		assert.equal(canAnalyzeClassification(state), false);
-		state.uploadConfirmed = true;
-		assert.equal(canAnalyzeClassification(state), true);
-	});
-
-	void it('resets recommendation and preview when the selected file changes', () => {
-		const state = createClassificationTabState('Inbox/一.md');
-		state.recommendation = { destinationPath: 'kb/体系/资产/技术', rationale: '匹配', taxonomyRevision: 'r1' };
-		state.movePreview = { plan: { kind: 'move', target: 'kb/体系/资产/技术/一.md', reason: '匹配', risk: 'medium', requiresConfirmation: true }, beforeHash: 'hash' };
-		selectClassificationPath(state, 'Inbox/二.md');
-		assert.equal(state.selectedFilePath, 'Inbox/二.md');
-		assert.equal(state.preparedFile, null);
-		assert.equal(state.uploadConfirmed, false);
-		assert.equal(state.recommendation, null);
-		assert.equal(state.movePreview, null);
-	});
-
-	void it('discards a deferred AI result after selecting another file', async () => {
-		const state = createClassificationTabState('Inbox/一.md');
-		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
-		state.preparedSnapshot = {
-			tree: { rootPath: 'kb', rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null }, revision: 'r1', nodes: [], destinations: [] },
-			activeRules: null,
-		};
-		let release!: () => void;
-		const deferred = new Promise<void>((resolve) => { release = resolve; });
-		const requestId = beginClassificationRequest(state);
-		const snapshot = state.preparedSnapshot;
-		const oldPath = state.selectedFilePath!;
-		const completion = deferred.then(() => canApplyClassificationResponse(state, requestId, oldPath, snapshot));
-		selectClassificationPath(state, 'Inbox/二.md');
-		release();
-		assert.equal(await completion, false);
-		assert.equal(state.recommendation, null);
-	});
-
-	void it('starts only one provider request while classification is pending', () => {
-		const state = createClassificationTabState('Inbox/一.md');
-		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
-		state.preparedSnapshot = {
-			tree: { rootPath: 'kb', rootDescription: { title: '根', summary: '根', markdown: '# 根', sourcePath: null, warning: null }, revision: 'r1', nodes: [], destinations: [] },
-			activeRules: null,
-		};
-		state.uploadConfirmed = true;
-		let providerCalls = 0;
-		const start = () => {
-			if (!canStartClassification(state)) return;
-			beginClassificationRequest(state);
-			providerCalls += 1;
-		};
-		start();
-		start();
-		assert.equal(providerCalls, 1);
-	});
-
-	void it('starts at the root and preserves the selected file when switching systems', () => {
-		const state = createClassificationTabState('Inbox/一.md');
+	void it('starts at the root and switches systems', () => {
+		const state = createClassificationTabState();
 		assert.equal(state.selectedTopLevelPath, null);
 		state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
 		selectClassificationTopLevel(state, 'kb/收藏');
 		assert.equal(state.selectedTopLevelPath, 'kb/收藏');
 		assert.deepEqual(state.selectedSegments, ['kb/收藏']);
-		assert.equal(state.selectedFilePath, 'Inbox/一.md');
 		state.selectedSegments = ['kb/收藏', 'kb/收藏/笔记'];
 		selectClassificationTopLevel(state, 'kb/收藏');
 		assert.deepEqual(state.selectedSegments, ['kb/收藏']);
@@ -186,7 +114,7 @@ void describe('classification navigation helpers', () => {
 	const tree = createClassificationTree();
 
 	void it('returns root nodes when no level is selected', () => {
-		const state = createClassificationTabState('Inbox/一.md');
+		const state = createClassificationTabState();
 		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系', 'kb/收藏']);
 	});
 
@@ -199,7 +127,7 @@ void describe('classification navigation helpers', () => {
 	});
 
 	void it('returns only the selected node direct children at each level', () => {
-		const state = createClassificationTabState('Inbox/一.md');
+		const state = createClassificationTabState();
 		state.selectedSegments = ['kb/体系'];
 		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/体系/资产', 'kb/体系/实践']);
 		state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
@@ -208,19 +136,12 @@ void describe('classification navigation helpers', () => {
 		assert.deepEqual(getClassificationChildNodes(tree, state.selectedSegments).map((n) => n.path), ['kb/收藏/笔记']);
 	});
 
-	void it('pops exactly one selected segment while preserving the file and AI snapshot', () => {
-		const state = createClassificationTabState('Inbox/一.md');
+	void it('pops exactly one selected segment', () => {
+		const state = createClassificationTabState();
 		state.selectedSegments = ['kb/体系', 'kb/体系/资产', 'kb/体系/资产/技术'];
-		state.preparedFile = { path: 'Inbox/一.md', content: '# 一' };
-		const snapshot = { tree, activeRules: null };
-		state.preparedSnapshot = snapshot;
 
 		goToParent(state);
 		assert.deepEqual(state.selectedSegments, ['kb/体系', 'kb/体系/资产']);
-		assert.equal(state.selectedFilePath, 'Inbox/一.md');
-		assert.equal(state.preparedFile?.path, 'Inbox/一.md');
-		assert.equal(state.preparedSnapshot, snapshot);
-
 		goToParent(state);
 		assert.deepEqual(state.selectedSegments, ['kb/体系']);
 
@@ -234,12 +155,10 @@ void describe('classification navigation helpers', () => {
 void describe('classification card rendering contract', () => {
 	const tree = createClassificationTree();
 
-	void it('renders only direct children with a clamped summary hook and independent recommendation highlight', async () => {
+	void it('renders only direct children with a clamped summary hook', async () => {
 		const controller = new ClassificationTabController();
 		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
-		anyController.state.selectedFilePath = 'Inbox/一.md';
 		anyController.state.selectedSegments = ['kb/体系', 'kb/体系/资产'];
-		anyController.state.recommendedPath = 'kb/体系/资产/技术';
 
 		const container = new MockElement('div');
 		await controller.render(container as unknown as HTMLElement, mockContext(tree));
@@ -256,17 +175,11 @@ void describe('classification card rendering contract', () => {
 		assert.equal(cards[0]!.children.find((child) => child.tag === 'span' && child.className.includes('classification-card-summary'))?.textContent, tech.description.summary);
 		assert.equal(cards[1]!.children.find((child) => child.tag === 'span' && child.className.includes('classification-card-summary'))?.textContent, method.description.summary);
 
-		// Recommendation highlight stays independent from the current selection.
-		const recommended = cards.find((c) => c.className.includes('is-recommended'));
-		assert.ok(recommended, 'the AI-recommended card keeps its highlight');
 		assert.equal(cards.filter((c) => c.className.includes('is-current')).length, 0);
 	});
 
 	void it('renders root children at the top level and keeps the breadcrumb reachable', async () => {
 		const controller = new ClassificationTabController();
-		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
-		anyController.state.selectedFilePath = 'Inbox/一.md';
-
 		const container = new MockElement('div');
 		await controller.render(container as unknown as HTMLElement, mockContext(tree));
 
@@ -276,9 +189,6 @@ void describe('classification card rendering contract', () => {
 
 	void it('renders the fixed system tabs and an expanded README disclosure', async () => {
 		const controller = new ClassificationTabController();
-		const anyController = controller as unknown as { state: ReturnType<typeof createClassificationTabState> };
-		anyController.state.selectedFilePath = 'Inbox/一.md';
-
 		const container = new MockElement('div');
 		await controller.render(container as unknown as HTMLElement, mockContext(tree));
 
@@ -290,17 +200,16 @@ void describe('classification card rendering contract', () => {
 		const details = queryAll(container, (el) => el.tag === 'details');
 		assert.equal(details.length, 1);
 		assert.ok(queryAll(container, (el) => el.tag === 'summary').length === 1);
-		assert.ok(queryAll(container, (el) => el.tag === 'button' && el.textContent === 'AI 分析当前分类').length === 1);
+		assert.equal(queryAll(container, (el) => el.tag === 'button' && el.textContent.includes('AI 分析当前分类')).length, 0);
 	});
 
 	void it('uses the Vault root README for the default selection', async () => {
 		const controller = new ClassificationTabController();
-		(controller as unknown as { state: ReturnType<typeof createClassificationTabState> }).state.selectedFilePath = 'Inbox/一.md';
 		const context = mockContext(tree);
 		context.app.vault = {
 			getAbstractFileByPath: (path: string) => path === 'README.md' ? { path, extension: 'md' } : null,
 			cachedRead: async () => '# 最新总说明\n\n这是默认入口。',
-		} as unknown as ClassificationTabContext['app']['vault'];
+		};
 		const container = new MockElement('div');
 		await controller.render(container as unknown as HTMLElement, context);
 
@@ -322,8 +231,8 @@ void describe('classification card rendering contract', () => {
 			})),
 		};
 		const controller = new ClassificationTabController();
-		(controller as unknown as { state: ReturnType<typeof createClassificationTabState> }).state.selectedFilePath = 'Inbox/一.md';
 		const context = mockContext(systemTree);
+		selectClassificationTopLevel((controller as unknown as { state: ReturnType<typeof createClassificationTabState> }).state, 'kb/01-个人成长系统');
 		context.rootPath = 'kb/01-个人成长系统';
 		const requestedRoots: string[] = [];
 		context.classificationTreeService = { getTree: async (rootPath: string) => {
@@ -335,6 +244,7 @@ void describe('classification card rendering contract', () => {
 
 		const tabs = queryAll(container, (el) => el.className.includes('classification-system-tabs'))[0]!;
 		assert.equal(tabs.children.filter((child) => child.disabled).length, 0);
+		assert.ok(tabs.children[1]!.className.includes('is-active'));
 		assert.ok(requestedRoots.includes('kb'));
 	});
 });

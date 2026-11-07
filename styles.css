@@ -39,19 +39,19 @@
 .classification-breadcrumb button { color: var(--text-muted); background: transparent; border: 0; padding: 2px 0; cursor: pointer; }
 .classification-breadcrumb button:last-child { color: var(--text-normal); }
 .classification-system-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
-.classification-system-tabs button { min-width: 0; padding: 8px 6px; white-space: normal; overflow-wrap: anywhere; }
-.classification-system-tabs button.is-active { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--interactive-accent); }
+.classification-system-tabs button { min-width: 0; padding: 8px 6px; white-space: normal; overflow-wrap: anywhere; border: 1px solid var(--background-modifier-border); border-radius: 6px; transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+.classification-system-tabs button:hover:not(:disabled) { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--interactive-accent); }
+.classification-system-tabs button.is-active { color: var(--text-on-accent); background: var(--interactive-accent); border-color: var(--interactive-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 22%, transparent); font-weight: var(--font-semibold); }
 .classification-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
 .classification-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; min-height: 88px; width: 100%; padding: 10px; box-sizing: border-box; color: var(--text-normal); background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: 6px; text-align: left; cursor: pointer; }
 .classification-card:hover, .classification-card.is-selected { background: var(--background-modifier-hover); border-color: var(--interactive-accent); }
-.classification-card.is-recommended strong::after { content: ' · AI 推荐'; color: var(--interactive-accent); }
 .classification-card-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.45; max-height: calc(1.45em * 2); overflow-wrap: anywhere; }
 .classification-card.is-current { border-color: var(--interactive-accent); }
-.classification-card span, .classification-description code, .classification-file-panel p, .classification-recommendation p { overflow-wrap: anywhere; }
-.classification-description, .classification-file-panel, .classification-recommendation { margin: 12px 0; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 6px; }
+.classification-card span, .classification-description code { overflow-wrap: anywhere; }
+.classification-description { margin: 12px 0; padding: 10px; border: 1px solid var(--background-modifier-border); border-radius: 6px; }
 .classification-description details > summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .classification-description details[open] > summary { margin-bottom: 8px; }
-.classification-description pre, .classification-file-panel > pre, .classification-move-preview { max-height: 260px; overflow: auto; white-space: pre-wrap; background: var(--background-secondary); padding: 8px; }
+.classification-description pre { max-height: 260px; overflow: auto; white-space: pre-wrap; background: var(--background-secondary); padding: 8px; }
 .classification-description > div { overflow-wrap: anywhere; }
 @media (max-width: 520px) { .classification-card-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .classification-system-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
