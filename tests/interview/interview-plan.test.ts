@@ -1,12 +1,15 @@
 import { deepStrictEqual, equal, notStrictEqual } from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+	addInterviewSubtask,
 	createDefaultInterviewPlan,
 	getInterviewCountdown,
 	normalizeInterviewPlan,
+	removeInterviewSubtask,
 	toggleInterviewModule,
 	toggleInterviewSubtask,
 	updateInterviewModule,
+	updateInterviewSubtask,
 } from '../../src/interview/interview-plan';
 
 void describe('interview plan domain model', () => {
@@ -50,6 +53,42 @@ void describe('interview plan domain model', () => {
 		equal(normalized.modules[1]?.title, createDefaultInterviewPlan().modules[1]?.title);
 	});
 
+	void it('restores valid persisted user subtasks alongside defaults', () => {
+		const normalized = normalizeInterviewPlan({
+			modules: [
+				{
+					id: 'basic-knowledge',
+					subtasks: [
+						{ id: 'basic-1', text: '基础知识试卷 1', completed: true },
+						{ id: 'custom-1', text: '  自定义 Todo  ', completed: false },
+						{ id: 'custom-empty', text: '   ', completed: false },
+						{ id: '', text: '无效 ID', completed: false },
+						{ id: 'custom-no-state', text: '缺少完成状态' },
+						{ id: 'custom-no-text', completed: false },
+						{ id: 'basic-2', text: '不能重复默认项', completed: false },
+					],
+				},
+				{
+					id: 'fullstack-core',
+					subtasks: [{ id: 'custom-2', text: '全栈 Todo', completed: true }],
+				},
+			],
+		});
+
+		equal(normalized.modules[0]?.subtasks.length, 5);
+		equal(normalized.modules[0]?.subtasks[0]?.completed, true);
+		deepStrictEqual(normalized.modules[0]?.subtasks[4], {
+			id: 'custom-1',
+			text: '自定义 Todo',
+			completed: false,
+		});
+		deepStrictEqual(normalized.modules[1]?.subtasks, [{
+			id: 'custom-2',
+			text: '全栈 Todo',
+			completed: true,
+		}]);
+	});
+
 	void it('returns countdown labels for upcoming, due-today, and overdue dates', () => {
 		equal(getInterviewCountdown('2026-11-14', new Date(2026, 10, 13)).label, '还有 1 天');
 		equal(getInterviewCountdown('2026-11-14', new Date(2026, 10, 14)).label, '今天截止');
@@ -61,8 +100,16 @@ void describe('interview plan domain model', () => {
 		});
 	});
 
-	void it('updates modules and subtasks immutably', () => {
+	void it('adds, removes, and updates subtasks immutably', () => {
 		const original = createDefaultInterviewPlan();
+		const added = addInterviewSubtask(original, 'fullstack-core', '  新 Todo  ', 'custom-1');
+		const emptyAdd = addInterviewSubtask(original, 'fullstack-core', '   ', 'custom-empty');
+		const removed = removeInterviewSubtask(added, 'fullstack-core', 'custom-1');
+		const updated = updateInterviewSubtask(added, 'fullstack-core', 'custom-1', {
+			text: '  已编辑 Todo  ',
+			completed: true,
+		});
+		const emptyUpdate = updateInterviewSubtask(added, 'fullstack-core', 'custom-1', { text: '  ' });
 		const toggledModule = toggleInterviewModule(original, 'basic-knowledge');
 		const toggledSubtask = toggleInterviewSubtask(original, 'basic-knowledge', 'basic-1');
 		const updatedModule = updateInterviewModule(original, 'basic-knowledge', {
@@ -74,9 +121,20 @@ void describe('interview plan domain model', () => {
 		notStrictEqual(toggledModule, original);
 		notStrictEqual(toggledSubtask, original);
 		notStrictEqual(updatedModule, original);
+		notStrictEqual(added, original);
+		notStrictEqual(removed, added);
+		notStrictEqual(updated, added);
+		equal(emptyAdd, original);
+		equal(emptyUpdate, added);
 		equal(original.modules[0]?.completed, false);
 		equal(original.modules[0]?.subtasks[0]?.completed, false);
 		equal(original.modules[0]?.title, '基础知识试卷部分');
+		equal(original.modules[1]?.subtasks.length, 0);
+		equal(added.modules[1]?.subtasks.length, 1);
+		equal(added.modules[1]?.subtasks[0]?.text, '新 Todo');
+		equal(removed.modules[1]?.subtasks.length, 0);
+		equal(updated.modules[1]?.subtasks[0]?.text, '已编辑 Todo');
+		equal(updated.modules[1]?.subtasks[0]?.completed, true);
 		equal(toggledModule.modules[0]?.completed, true);
 		equal(toggledSubtask.modules[0]?.subtasks[0]?.completed, true);
 		equal(updatedModule.modules[0]?.title, '新的标题');

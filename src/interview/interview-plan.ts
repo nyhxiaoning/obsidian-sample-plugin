@@ -20,6 +20,7 @@ export interface InterviewPlanState {
 }
 
 export type InterviewModulePatch = Partial<Pick<InterviewModule, 'title' | 'startDate' | 'dueDate'>>;
+export type InterviewSubtaskPatch = Partial<Pick<InterviewSubtask, 'text' | 'completed'>>;
 
 export type InterviewCountdownKind = 'upcoming' | 'due-today' | 'overdue';
 
@@ -122,8 +123,8 @@ function isValidDateString(value: unknown): value is string {
 function normalizeSubtasks(defaultModule: InterviewModule, persistedModule: Record<string, unknown> | undefined): InterviewSubtask[] {
 	const persistedSubtasks = persistedModule?.subtasks;
 	const entries = Array.isArray(persistedSubtasks) ? persistedSubtasks : [];
-
-	return defaultModule.subtasks.map((defaultSubtask) => {
+	const defaultSubtaskIds = new Set(defaultModule.subtasks.map((subtask) => subtask.id));
+	const normalizedDefaults = defaultModule.subtasks.map((defaultSubtask) => {
 		const persistedSubtask = entries.find(
 			(entry): entry is Record<string, unknown> => isRecord(entry) && entry.id === defaultSubtask.id,
 		);
@@ -137,6 +138,20 @@ function normalizeSubtasks(defaultModule: InterviewModule, persistedModule: Reco
 				: defaultSubtask.completed,
 		};
 	});
+	const userSubtasks = entries.flatMap((entry): InterviewSubtask[] => {
+		if (!isRecord(entry)
+			|| typeof entry.id !== 'string'
+			|| entry.id.trim() === ''
+			|| defaultSubtaskIds.has(entry.id)
+			|| typeof entry.text !== 'string'
+			|| entry.text.trim() === ''
+			|| typeof entry.completed !== 'boolean') {
+			return [];
+		}
+		return [{ id: entry.id, text: entry.text.trim(), completed: entry.completed }];
+	});
+
+	return [...normalizedDefaults, ...userSubtasks];
 }
 
 export function normalizeInterviewPlan(value: unknown): InterviewPlanState {
@@ -197,6 +212,70 @@ export function toggleInterviewSubtask(state: InterviewPlanState, moduleId: stri
 					: subtask),
 			}
 			: module),
+	};
+}
+
+export function addInterviewSubtask(
+	state: InterviewPlanState,
+	moduleId: string,
+	text: string,
+	id: string,
+): InterviewPlanState {
+	const trimmedText = text.trim();
+	if (trimmedText === '') return state;
+	if (!state.modules.some((module) => module.id === moduleId)) return state;
+
+	return {
+		...state,
+		modules: state.modules.map((module) => module.id === moduleId
+			? {
+				...module,
+				subtasks: [...module.subtasks, { id, text: trimmedText, completed: false }],
+			}
+			: module),
+	};
+}
+
+export function removeInterviewSubtask(
+	state: InterviewPlanState,
+	moduleId: string,
+	subtaskId: string,
+): InterviewPlanState {
+	const module = state.modules.find((candidate) => candidate.id === moduleId);
+	if (module === undefined || !module.subtasks.some((subtask) => subtask.id === subtaskId)) return state;
+
+	return {
+		...state,
+		modules: state.modules.map((candidate) => candidate.id === moduleId
+			? { ...candidate, subtasks: candidate.subtasks.filter((subtask) => subtask.id !== subtaskId) }
+			: candidate),
+	};
+}
+
+export function updateInterviewSubtask(
+	state: InterviewPlanState,
+	moduleId: string,
+	subtaskId: string,
+	patch: InterviewSubtaskPatch,
+): InterviewPlanState {
+	if (patch.text !== undefined && patch.text.trim() === '') return state;
+	const module = state.modules.find((candidate) => candidate.id === moduleId);
+	if (module === undefined || !module.subtasks.some((subtask) => subtask.id === subtaskId)) return state;
+
+	return {
+		...state,
+		modules: state.modules.map((candidate) => candidate.id === moduleId
+			? {
+				...candidate,
+				subtasks: candidate.subtasks.map((subtask) => subtask.id === subtaskId
+					? {
+						...subtask,
+						...(patch.text === undefined ? {} : { text: patch.text.trim() }),
+						...(patch.completed === undefined ? {} : { completed: patch.completed }),
+					}
+					: subtask),
+			}
+			: candidate),
 	};
 }
 
