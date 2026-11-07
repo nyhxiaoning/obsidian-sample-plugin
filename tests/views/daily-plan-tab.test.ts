@@ -47,13 +47,18 @@ function queryAll(root: MockElement, predicate: (element: MockElement) => boolea
 }
 
 void describe('daily plan state', () => {
-	void it('starts with four empty categories', () => {
+	void it('starts with one default todo in each category', () => {
 		const state = createDailyPlanState();
-		assert.deepEqual(DAILY_PLAN_CATEGORIES.map((category) => state[category]), [[], [], [], []]);
+		assert.deepEqual(DAILY_PLAN_CATEGORIES.map((category) => state[category][0]?.text), [
+			'复盘之前的工作沉淀40分钟',
+			'AI知识学习思考',
+			'整理家居卫生',
+			'少说话,多写作',
+		]);
 	});
 
 	void it('limits each category to three todos and normalizes text', () => {
-		let state = createDailyPlanState();
+		let state = removeDailyPlanTodo(createDailyPlanState(), 'work', 1);
 		state = addDailyPlanTodo(state, 'work', '  一  ', 1);
 		state = addDailyPlanTodo(state, 'work', '二', 2);
 		state = addDailyPlanTodo(state, 'work', '三', 3);
@@ -63,13 +68,14 @@ void describe('daily plan state', () => {
 	});
 
 	void it('edits, toggles, and removes a todo without touching other categories', () => {
-		let state = addDailyPlanTodo(createDailyPlanState(), 'learning', '读书', 1);
-		state = updateDailyPlanTodo(state, 'learning', 1, '  学习  ');
-		state = toggleDailyPlanTodo(state, 'learning', 1);
-		assert.deepEqual(state.learning[0], { id: 1, text: '学习', completed: true });
-		state = removeDailyPlanTodo(state, 'learning', 1);
+		let state = removeDailyPlanTodo(createDailyPlanState(), 'learning', 2);
+		state = addDailyPlanTodo(state, 'learning', '读书', 5);
+		state = updateDailyPlanTodo(state, 'learning', 5, '  学习  ');
+		state = toggleDailyPlanTodo(state, 'learning', 5);
+		assert.deepEqual(state.learning[0], { id: 5, text: '学习', completed: true });
+		state = removeDailyPlanTodo(state, 'learning', 5);
 		assert.deepEqual(state.learning, []);
-		assert.deepEqual(state.work, []);
+		assert.equal(state.work[0]?.text, '复盘之前的工作沉淀40分钟');
 	});
 });
 

@@ -18,13 +18,19 @@ export const DAILY_PLAN_CATEGORY_LABELS: Record<DailyPlanCategory, string> = {
 	other: '其他',
 };
 
+export const DAILY_PLAN_DEFAULTS: Record<DailyPlanCategory, string> = {
+	work: '复盘之前的工作沉淀40分钟',
+	learning: 'AI知识学习思考',
+	family: '整理家居卫生',
+	other: '少说话,多写作',
+};
+
 export function createDailyPlanState(): DailyPlanState {
-	return {
-		work: [],
-		learning: [],
-		family: [],
-		other: [],
-	};
+	return Object.fromEntries(DAILY_PLAN_CATEGORIES.map((category, index) => [category, [{
+		id: index + 1,
+		text: DAILY_PLAN_DEFAULTS[category],
+		completed: false,
+	}]])) as DailyPlanState;
 }
 
 function copyState(state: DailyPlanState): DailyPlanState {
@@ -75,7 +81,7 @@ function createButton(parent: HTMLElement, text: string, action: () => void, dis
 /** Session-only daily plan renderer. It intentionally has no Vault or Plugin data dependencies. */
 export class DailyPlanTabController {
 	private state = createDailyPlanState();
-	private nextId = 1;
+	private nextId = DAILY_PLAN_CATEGORIES.length + 1;
 
 	render(container: HTMLElement): void {
 		container.replaceChildren();
